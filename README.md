@@ -31,16 +31,17 @@ O site público apresenta as funcionalidades, um vídeo de 30 segundos e os down
 
 | Área | Recursos implementados |
 | --- | --- |
-| Descoberta | Destaques, busca, filtros por gênero, ano, temporada, formato e status |
-| Novidades | Exibições recentes na home e histórico paginado em “Ver mais”, sem corte de 72 horas |
+| Descoberta | Destaques, busca em janela sobre a página, buscas recentes e filtros aplicados com chips removíveis e indicação de alterações pendentes |
+| Novidades | Exibições recentes na Home e lista paginada de novos episódios, sem corte de 72 horas |
 | Detalhes | Sinopse, gêneros, relações entre obras e trailer quando informado pelo AniList |
 | Episódios | Até 15 por página, busca e imagens com fallback para banner ou capa |
+| Filmes | Identificação própria da obra e reprodução sem temporada/episódio artificiais |
 | Biblioteca pessoal | Favoritos e lista com Quero assistir, Assistindo, Concluído, Pausado e Abandonado |
-| Histórico | Retomada do ponto salvo, edição do progresso e remoção de registros |
+| Histórico | Retomada do ponto salvo, busca, agrupamento por data, edição do progresso e remoção com opção de desfazer |
 | Player | Centralizado, tela cheia opcional, controles retráteis, filtros de diretos/torrents e escolha manual preservada |
 | Torrents | Motor integrado, identificação automática do episódio, prioridade por seeds entre torrents e escolha manual preservada, quota e limpeza do cache |
 | Legendas | ASS/SSA/UTF-8 embutidas em MKV torrent, PT automático, idioma, desativação, atraso, tamanho e posição |
-| Preferências | Idioma, qualidade, densidade, histórico e próximo episódio automático |
+| Preferências | Categorias Perfil, Aparência, Reprodução, Fontes, Armazenamento e Dados |
 | Dados locais | Backup JSON de lista, favoritos, progresso e sinopses, com importação por identidade |
 | Agenda | Horários locais e avisos opcionais enquanto o aplicativo está aberto |
 
@@ -54,7 +55,7 @@ A sinopse original pode receber tradução PT-BR sob demanda pelo MyMemory ou re
 
 A apresentação combina lettering SVG animado com escrita e retração em loop e um mosaico de cenas revelado em faixas que acompanham o cursor. As faixas compartilham um único vídeo, com pausa na inatividade e liberação dos recursos ao sair da tela.
 
-O nome é opcional e fica no dispositivo. Também é possível continuar sem se identificar, editar o perfil ou rever a introdução nas configurações. A saudação respeita movimento reduzido e permite ativar as animações por escolha explícita.
+Na primeira tela, **Explorar agora** abre o app diretamente e registra a conclusão com perfil local anônimo. **Personalizar meu perfil** mantém o nome opcional; no formulário, **Explorar sem informar meu nome** também entra diretamente. Em **Configurações → Perfil**, é possível editar ou apagar o nome e rever a apresentação. A saudação respeita movimento reduzido e permite ativar as animações por escolha explícita.
 
 ## Stack e arquitetura
 
@@ -85,23 +86,25 @@ flowchart LR
 ### Decisões de implementação
 
 - **Identidade do episódio:** a correspondência entre obra, temporada e IDs das fontes é conferida antes da reprodução. O ID do episódio deve concordar com o número e a temporada local dos metadados. Na Fenix, a conversão explícita por episódio para série IMDb, temporada e episódio também cobre a primeira parte; respostas com coordenadas ou nomes de temporada conflitantes são descartadas. Uma rota canônica alternativa só é consultada quando o mapeamento confirma coordenadas idênticas da primeira parte, sem prequela. Playlists HLS sem extensão são identificadas pela resposta da mídia. A temporada mostrada na interface é separada do índice interno da fonte.
+- **Identidade de filmes:** metadados explicitamente tipados como filme mantêm o ID Kitsu canônico e consultam o recurso movie com IMDb sem sufixo de episódio. Torrents de filmes têm resolução própria por nome real da obra, sem aceitar episódio de série, trailer ou amostra.
 - **Persistência local:** histórico e favoritos usam SQLite; perfil e recursos da interface usam armazenamento local. Não há cadastro obrigatório.
 - **Escolha automática:** vídeos diretos compatíveis têm prioridade; depois, torrents pelos seeds informados. Os arquivos precisam identificar a obra e o episódio; nomes de derivados e temporadas conflitantes são rejeitados. Em modo automático, opções ambíguas ou com falha dão lugar à próxima fonte. A escolha manual não é trocada silenciosamente.
 - **Streaming interno:** torrents são servidos por loopback, com token por processo e suporte a requisições Range para navegação no vídeo. Upload está desativado na compilação.
+- **Carregamento da reprodução:** fontes compatíveis chegam progressivamente ao player; cancelar interrompe a busca nativa e a preparação de torrent associadas. Estados de conexão, carregamento e recuperação orientam a pessoa, preservando a posição nas retentativas e respeitando a escolha manual.
 - **Uso de recursos:** o mosaico inicial utiliza um único decodificador; sair da apresentação remove vídeo, máscaras e eventos.
 - **Backup delimitado:** o JSON exporta a biblioteca pessoal e as sinopses. URLs privadas das fontes precisam ser reinstaladas e não acompanham o backup.
 
 ## Instalar e experimentar
 
-Versão desktop disponível: **0.3.8**, para **Windows 64 bits**.
+Versão desktop disponível: **0.3.10**, para **Windows 64 bits**.
 
-- **[Instalador Windows](http://173.212.251.120:8085/downloads/AniBR-0.3.8-Setup.exe)** — instalação assistida.
-- **[Versão portátil ZIP](http://173.212.251.120:8085/downloads/AniBR-0.3.8-Portable.zip)** — extraia a pasta e execute `AniBR.exe`.
+- **[Instalador Windows](http://173.212.251.120:8085/downloads/AniBR-0.3.10-Setup.exe)** — instalação assistida.
+- **[Versão portátil ZIP](http://173.212.251.120:8085/downloads/AniBR-0.3.10-Portable.zip)** — extraia todo o ZIP, entre na pasta `Portable` e execute `AniBR.exe`.
 - **[SHA-256 dos arquivos](http://173.212.251.120:8085/downloads/SHA256SUMS.txt)** — conferência dos downloads.
 
 Ambas as versões utilizam WebView2 e os dados locais do perfil do Windows. O portátil dispensa a instalação do aplicativo, mas seus dados não ficam isolados dentro do ZIP.
 
-Para adicionar uma fonte, abra **Configurações → Fontes instaladas**, informe o endereço do manifest e use **Adicionar fonte** e **Testar fonte**. O [guia ilustrado no site](http://173.212.251.120:8085/#fontes) mostra o processo e o acesso ao catálogo comunitário de addons.
+Para adicionar uma fonte, abra **Configurações → Fontes**, cole em **Link de instalação da fonte** e selecione **Verificar e adicionar**. Links `stremio://` são aceitos diretamente. Use **Testar conexão** para consultar os recursos da fonte; a disponibilidade do vídeo é verificada por episódio. O [guia ilustrado no site](http://173.212.251.120:8085/#fontes) mostra o processo e o acesso ao catálogo comunitário de addons.
 
 ## Executar o desktop localmente
 
@@ -128,7 +131,11 @@ npm run build
 
 Os instaladores são gerados em `src-tauri/target/release/bundle/` e o executável em `src-tauri/target/release/anipt.exe`. O nome visível é AniBR; o identificador `br.com.anipt.desktop` preserva a continuidade dos dados locais.
 
-A versão desktop 0.3.8 foi validada com **79 testes de frontend**, **49 testes Rust aprovados** e compilação dos pacotes Windows. Seis testes Rust que dependem de rede são opcionais e ficam ignorados na execução padrão. A disponibilidade dos serviços externos continua dependendo da rede e das fontes.
+Na entrega 0.3.9, o primeiro acesso e os filtros foram conferidos em Chromium headless: entrada anônima, personalização do nome, movimento reduzido, filtros pendentes e aplicados, remoção de chips, limites numéricos e navegação por teclado. Esses testes locais não representam medição de desempenho ou disponibilidade de servidores públicos.
+
+Validação0.3.10: **115 testes frontend**, **71 testes Rust** e build Windows aprovados; sete testes de serviços públicos são opcionais.
+
+A versão 0.3.10 reúne as melhorias de experiência e reprodução da0.3.9, a correção de filmes, a busca em janela e a versão no rodapé. O teste real de filmes na Fenix confirmou IDs e mídia acessível para Infinity Castle, Your Name e A Viagem de Chihiro, com uma amostra de vídeo decodificada de cada. Não representa reprodução nativa integral dos filmes. A disponibilidade dos serviços externos continua dependendo da rede e das fontes.
 
 ## Usar a CLI AniBR
 

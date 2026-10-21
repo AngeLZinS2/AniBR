@@ -17,6 +17,8 @@ pub struct Anime {
     #[serde(default)]
     pub status: String,
     #[serde(default)]
+    pub format: String,
+    #[serde(default)]
     pub total_episodes: i64,
     #[serde(default)]
     pub year: i64,
@@ -57,6 +59,8 @@ pub struct Episode {
     pub season_id: String,
     pub season: i64,
     pub number: f64,
+    #[serde(default)]
+    pub is_movie: bool,
     #[serde(default)]
     pub title: String,
     #[serde(default)]

@@ -132,4 +132,71 @@ export function resolveTorrentEpisode(files:TorrentFile[],target:Target):{index?
   return {index:scores[0].index,reason:'matched'};
 }
 
+type MovieTarget={title:string;aliases?:string[];packageTitle?:string};
+const moviePixelSizes=new Set(['640x480','720x480','720x576','768x576','854x480','1280x720','1920x1080','2560x1440','3840x2160','4096x2160','7680x4320']);
+const withoutMoviePixelSizes=(value:string)=>value.replace(/(^|[^a-z0-9])(\d{3,4}x\d{3,4})(?=$|[^a-z0-9])/gi,(match,prefix:string,size:string)=>moviePixelSizes.has(size.toLowerCase())?prefix+' ':match);
+const movieTitleKey=(value:string)=>{
+  // Preserve story/part numbers and meaningful parentheses. Only release tags,
+  // file extensions and a trailing production year are presentation metadata.
+  const clean=withoutMoviePixelSizes(value).split(/\r?\n/)[0].replace(/\.(mkv|mp4|m4v|webm|avi|mov|ts)$/i,'').replace(/[._]/g,' ')
+    .replace(/\[[^\]]*\]/g,' ').replace(/\((?:19|20)\d{2}\)/g,' ');
+  const name=clean.split(/\b(?:\d{3,4}p|blu[ -]?ray|bd[ -]?rip|brrip|web[ -]?dl|webrip|hdtv|hevc|avc|[xh]26[45]|dual[ -]audio|multi[ -]subs?|aac|flac|dts|ddp|remux|hdr10?|sdr)\b/i)[0];
+  return normalized(name).replace(/\s(?:19|20)\d{2}$/,'');
+};
+
+/** Movies have a work identity, never synthetic S01E01 coordinates. */
+export function resolveTorrentMovie(files:TorrentFile[],target:MovieTarget):{index?:number;reason:'matched'|'ambiguous'|'unmatched'}{
+  const aliases=[...new Set([target.title,...target.aliases||[]].map(movieTitleKey).filter(value=>value.length>=3))];
+  const matchesKey=(key:string)=>aliases.includes(key)||aliases.includes(key.replace(/\s(?:the )?(?:movie|filme)$/, ''));
+  const releaseQualifier=(value:string)=>{
+    const technical=withoutMoviePixelSizes(value),text=normalized(technical);if(!text)return technical!==value;if(/^(?:19|20)\d{2}$/.test(text))return true;
+    const tokens=text.replace(/\b(?:[257] 1|2 0)\b/g,'channels').split(' ');
+    return !!text&&tokens.every(token=>/^(?:\d{3,4}p|[xh]26[45]|hevc|avc|bd|blu|ray|bluray|bdrip|brrip|web|dl|webrip|hdtv|remux|hdr|hdr10|sdr|dv|uhd|4k|8k|8bit|10bit|12bit|aac|flac|dts|truehd|ac3|eac3|ddp|dolby|vision|atmos|dual|audio|multi|subs?|subtitles|dubbed|eng|jpn|jap|por|pt|br|channels)$/.test(token));
+  };
+  const matchesTitle=(value:string)=>{
+    const raw=value.replace(/\[[^\]]*\]/g,' '),whole=movieTitleKey(raw);let alternative=false;
+    const unknown:string[]=[];
+    const primary=raw.replace(/\(([^)]*)\)/g,(group,qualifier:string)=>{
+      if(releaseQualifier(qualifier))return ' ';
+      if(matchesKey(movieTitleKey(qualifier))){alternative=true;return ' '}
+      unknown.push(normalized(qualifier));return group;
+    });
+    // A parenthesized alternate title is safe only when it is another known
+    // alias of this movie. Unknown story qualifiers must survive release tags.
+    if(unknown.length)return [target.title,...target.aliases||[]].some(title=>movieTitleKey(title)===whole&&unknown.every(qualifier=>[...title.matchAll(/\(([^)]*)\)/g)].some(group=>normalized(group[1])===qualifier)));
+    return matchesKey(whole)||alternative&&matchesKey(movieTitleKey(primary));
+  };
+  const collection=(value:string)=>/\b(?:collection|coletanea|box[ -]?set|all movies|todos os filmes|complete|trilog(?:y|ia))\b/i.test(value);
+  const episodic=(value:string)=>/(?:^|[^a-z0-9])(?:[st]0*\d+[ ._-]*(?:e|ep)0*\d+|\d+x0*\d+)(?=$|[^0-9])|\b(?:episodes?|epis[oó]dios?|season|temporada|ncop|nced|ova|oad)\b/i.test(withoutMoviePixelSizes(value));
+  const generic=(value:string)=>/^(?:movie|filme|main(?: feature)?|feature|video|filme principal|principal|0*1)$/.test(movieTitleKey(value));
+  const requestedParts=[target.title,...target.aliases||[]].flatMap(title=>partContext(title).markers);
+  const conflicts=(value:string)=>{const key=movieTitleKey(value);return partContext(value).markers.some(marker=>!requestedParts.some(expected=>expected.kind===marker.kind&&expected.number===marker.number))||!collection(value)&&aliases.some(alias=>key.startsWith(alias+' '))&&!matchesTitle(value)};
+  const packageTitle=target.packageTitle||'';
+  if(episodic(packageTitle)||conflicts(packageTitle))return {reason:'unmatched'};
+  const packageMatches=matchesTitle(packageTitle)&&!collection(packageTitle);
+  const matches=files.flatMap(file=>{
+    if(!/\.(mkv|mp4|m4v|webm|avi|mov|ts)$/i.test(file.name))return [];
+    const path=file.name.replace(/\\/g,'/'),segments=path.split('/'),base=segments.at(-1)!;
+    if(/\b(?:sample|samples|trailer|trailers|teaser|extras?|featurettes?|making[ ._-]?of|bonus)\b/i.test(markerText(path))||episodic(path))return [];
+    if(segments.some(conflicts))return [];
+    const filenameMatches=matchesTitle(base),folderMatches=segments.slice(0,-1).some(segment=>!collection(segment)&&matchesTitle(segment));
+    // A matching package cannot rename a file that explicitly names another film.
+    if(!filenameMatches&&!generic(base))return [];
+    if(filenameMatches)return [{index:file.index}];
+    if(folderMatches||packageMatches)return [{index:file.index}];
+    return [];
+  });
+  if(!matches.length)return {reason:'unmatched'};
+  if(matches.length>1)return {reason:'ambiguous'};
+  return {index:matches[0].index,reason:'matched'};
+}
+
 export function nextSourceIndex(order:number[],attempted:Set<number>,automatic=true):number|undefined{return automatic?order.find(index=>!attempted.has(index)):undefined;}
+
+/** Pending sources can still supply a direct video or a better-seeded torrent.
+ * Manual choices bypass this automatic gate and remain owned by the caller. */
+export function nextReadySourceIndex(order:number[],sources:Pick<Source,'format'>[],attempted:Set<number>,discoveryFinished:boolean,automatic=true):number|undefined{
+  const index=nextSourceIndex(order,attempted,automatic);
+  if(index===undefined||!sources[index])return undefined;
+  return !discoveryFinished&&serverKind(sources[index])==='torrent'?undefined:index;
+}

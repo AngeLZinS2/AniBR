@@ -32,6 +32,7 @@ export function playerControls(overlay:HTMLElement,video:HTMLVideoElement){
   filters.hidden=!torrents||!directs;list.before(filters);let sourceFilter='all';
   const filterSources=(kind:string)=>{sourceFilter=kind;for(const item of list.querySelectorAll<HTMLElement>('[data-source-kind]'))item.hidden=kind!=='all'&&item.dataset.sourceKind!==kind;for(const button of filters.querySelectorAll('button'))button.setAttribute('aria-pressed',String((button as HTMLElement).dataset.filterKind===kind));list.scrollTop=0};
   for(const button of filters.querySelectorAll<HTMLElement>('button'))on(button,'click',()=>filterSources(button.dataset.filterKind!));
+  on(overlay,'anibr:sources-updated',()=>{const directCount=list.querySelectorAll('button[data-source-kind="direct"]').length,torrentCount=list.querySelectorAll('button[data-source-kind="torrent"]').length;for(const [kind,count]of [['all',directCount+torrentCount],['direct',directCount],['torrent',torrentCount]]as const){const badge=filters.querySelector(`[data-filter-kind="${kind}"] small`);if(badge)badge.textContent=String(count)}filters.hidden=!directCount||!torrentCount;const position=list.scrollTop;filterSources(sourceFilter);list.scrollTop=position});
   const sourceObserver=new MutationObserver(()=>{const active=list.querySelector<HTMLElement>('[data-stream].active');if(active&&sourceFilter!=='all'&&active.dataset.sourceKind!==sourceFilter)filterSources('all')});
   sourceObserver.observe(list,{subtree:true,attributes:true,attributeFilter:['class']});listeners.push(()=>sourceObserver.disconnect());
   const show=()=>{if(disposed)return;stage.classList.remove('controls-asleep');controls.inert=false;heading.inert=false;if(timer)clearTimeout(timer);timer=window.setTimeout(()=>{if(!video.paused&&!video.ended&&!open&&!(keyboardMode&&stage.matches(':focus-within'))&&!scrubbing){
@@ -50,7 +51,7 @@ export function playerControls(overlay:HTMLElement,video:HTMLVideoElement){
     on(dismiss,'click',()=>{closeMenus();button.focus()});
     return body;
   };
-  addMenu('episodes','Episódios',[footer]);
+  if(overlay.dataset.mediaType==='movie')footer.remove();else addMenu('episodes','Episódios',[footer]);
   addMenu('settings','Reprodução',[quality,extra.querySelector<HTMLElement>(':scope > label')!,extra.querySelector<HTMLElement>('.player-shortcuts')!]);
   for(const [id,label,symbol]of [['audio','Áudio','audio'],['subtitles','Legendas','subtitles']]){
     const field=extra.querySelector<HTMLSelectElement>(`[aria-label="Faixa de ${id==='audio'?'áudio':'legendas'}"]`)!.parentElement!;

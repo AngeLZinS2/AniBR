@@ -1,0 +1,85 @@
+@layer components {
+  .collection-navigation,.library-status-shortcuts,.discovery-intents {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px;}
+  .collection-navigation {border-bottom:1px solid #665274;padding-bottom:12px;}
+  .collection-navigation button,.library-status-shortcuts button,.discovery-intents button {border:1px solid #756285;border-radius:9px;clip-path:none;background:#211b2b;color:var(--ink);padding:9px 15px;font-size:14px;min-height:44px;}
+  .collection-navigation button[aria-current=page],.library-status-shortcuts button[aria-pressed=true] {background:#8955ff30;border-color:#c3a4ff;color:#f4eaff;}
+  .library-status-shortcuts button span {margin-left:10px;color:var(--muted);font-size:12px;}
+  .library-grid .library-item {position:relative;gap:10px;}
+  .library-status-badge {font-size:12px;color:#dac6f6;}
+  .library-cover-placeholder {aspect-ratio:2/3;display:grid;place-items:center;border-radius:8px;background:linear-gradient(135deg,#39254c,#1b1726);font-size:54px;color:#b898d4;}
+  .library-progress {min-height:53px;}
+  .library-progress p {margin:0 0 6px;color:var(--muted);font-size:13px;line-height:1.5;}
+  .library-progress progress {height:6px;width:100%;display:block;accent-color:#b48aff;}
+  .library-grid .library-resume {width:100%;font-size:13px;min-height:44px;}
+  .library-options {border-top:1px solid #665274;padding-top:4px;}
+  .library-options summary,.episode-options summary,.synopsis-more summary {cursor:pointer;color:#ddc9f8;font-size:13px;padding:10px 4px;min-height:42px;}
+  .library-options>div {display:grid;gap:14px;padding-top:8px;}
+  .library-options label {font-size:13px;display:grid;gap:8px;}
+  .library-options .library-notify {display:flex;gap:10px;align-items:center;line-height:1.5;}
+  .library-options select {width:100%;font-size:13px;min-width:0;}
+  .library-feedback:empty {display:none;}
+  .library-feedback>div {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border:1px solid #9778ad;background:#2b2038;border-radius:10px;padding:12px 16px;margin-bottom:12px;font-size:14px;}
+  .agenda-controls {align-items:center;}
+  .agenda-controls .agenda-following {display:flex;align-items:center;gap:10px;}
+  .agenda-day.is-today {border-color:#c4a2ff;box-shadow:inset 0 3px #b688ff;}
+  .agenda-today-label {display:block;width:max-content;font-size:12px;color:#f4e7ff;background:#744e9b;padding:3px 9px;border-radius:6px;margin-bottom:10px;}
+  .agenda-count {font-size:14px;color:var(--muted);margin:0 0 20px;}
+  .discovery-intents button {flex:1 1 180px;text-align:left;display:flex;justify-content:space-between;gap:16px;}
+  .discovery-collection h2 {scroll-margin-top:100px;}
+  .discovery-recommendation {min-width:0;}
+  .discovery-recommendation>p {font-size:13px;line-height:1.5;color:var(--muted);margin:12px 0 0;}
+  .discovery-results>.section-error {display:flex;align-items:center;flex-wrap:wrap;gap:16px;}
+  .discovery-results>.section-error p {margin:0;}
+  .settings-layout {display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;max-width:1120px;margin:0 auto;align-items:start;}
+  .settings-navigation {position:sticky;top:100px;display:grid;gap:6px;border:1px solid #5f4d6e;border-radius:12px;background:var(--surface);padding:10px;}
+  .settings-navigation button {background:none;border:1px solid transparent;border-radius:8px;clip-path:none;text-align:left;padding:11px 14px;font-size:14px;color:var(--muted);min-height:44px;}
+  .settings-navigation button[aria-current=true] {color:var(--ink);border-color:#a87adf;background:#8955ff20;}
+  .settings-content {min-width:0;}
+  .settings-content .app-settings {margin:0;max-width:none;}
+  .settings-content>.app-settings>section,.settings-content>.preferences-form>section {margin-bottom:24px;}
+  .settings-content .preferences-form {display:block;}
+  .settings-content .preferences-form label {display:grid;gap:8px;margin:14px 0;}
+  .settings-content .preferences-form .preference-check {display:flex;}
+  .settings-content .settings-feedback {display:block;font-size:14px;color:#e1d0f6;line-height:1.6;margin-top:16px;overflow-wrap:anywhere;}
+  .settings-feedback:empty {display:none;}
+  .settings-feedback[data-error=true] {color:#ffced1;}
+  .settings-content h2 {scroll-margin-top:100px;}
+  .settings-section-description {font-size:14px;color:var(--muted);margin:0 0 20px;line-height:1.65;}
+  .settings-content .addon-form {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
+  .settings-content .addon-form button {justify-self:start;}
+  .settings-content .addon-form input {width:100%;}
+  .source-steps {display:grid;gap:8px;margin:0 0 20px;padding-left:22px;font-size:14px;color:var(--muted);}
+  .source-capabilities {font-size:13px;color:#dac7f1;}
+  .settings-content .addon-item {flex-wrap:wrap;}
+  .settings-content .addon-item>div {flex-basis:100%;}
+  .settings-content .addon-item .addon-report {margin-bottom:0;}
+  .settings-technical {margin-top:18px;font-size:13px;color:var(--muted);}
+  .settings-technical summary {cursor:pointer;padding:8px 0;min-height:40px;}
+  .settings-technical p,.settings-technical small {overflow-wrap:anywhere;}
+  .settings-content .settings-subsection {font-size:15px;margin:20px 0 8px;}
+  .settings-content .cache-usage {display:block;width:100%;height:8px;accent-color:#b48aff;}
+  .synopsis-actions {align-items:start;}
+  .synopsis-more {flex:1 1 230px;max-width:100%;}
+  .synopsis-more>div {display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border:1px solid #655274;border-radius:9px;background:#211a2a;}
+  .synopsis-more .translation-note {flex-basis:100%;}
+  .episode-options {min-width:140px;}
+  .episode-options>div {display:flex;flex-wrap:wrap;gap:8px;border:1px solid #655274;border-radius:9px;padding:8px;background:#211a2a;}
+  .episode-actions .episode-options summary {font-size:12px;}
+  .detail-episode .episode-availability {overflow-wrap:anywhere;}
+}
+@layer responsive {
+  @media(max-width:800px) {
+    .settings-layout {grid-template-columns:minmax(0,1fr);gap:16px;}
+    .settings-navigation {position:static;display:flex;overflow:auto;gap:8px;padding:8px;}
+    .settings-navigation button {white-space:nowrap;flex:0 0 auto;}
+    .discovery-intents button {flex-basis:calc(50% - 8px);}
+  }
+  @media(max-width:500px) {
+    .collection-navigation {gap:6px;}
+    .collection-navigation button {flex:1;padding:9px 7px;font-size:13px;}
+    .library-status-shortcuts button {flex:1 1 42%;font-size:12px;padding:8px;}
+    .settings-content .app-settings section {padding:18px;}
+    .discovery-intents button {flex-basis:100%;}
+    .episode-options {min-width:0;}
+  }
+}

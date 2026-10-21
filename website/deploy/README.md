@@ -8,17 +8,19 @@ O vídeo mantém a capa Olá e inicia automaticamente, silencioso e dentro da p�
 
 ## Atualizar
 
-Os instaladores não são versionados no Git. Antes de publicar a partir de um clone, coloque o instalador e o ZIP portátil em `website/dist/downloads/`. Para reutilizar a versão pública 0.3.8 e conferir os hashes no PowerShell:
+Os instaladores não são versionados no Git. Antes de publicar a partir de um clone, coloque o instalador e o ZIP portátil em `website/dist/downloads/`. Para reutilizar a versão pública 0.3.10 e conferir os hashes no PowerShell:
 
 ```powershell
 $downloads = 'website/dist/downloads'
 $publicBase = 'http://173.212.251.120:8085/downloads'
-$files = @('AniBR-0.3.8-Setup.exe', 'AniBR-0.3.8-Portable.zip')
+$files = @('AniBR-0.3.10-Setup.exe', 'AniBR-0.3.10-Portable.zip')
 foreach ($file in $files) {
     Invoke-WebRequest "$publicBase/$file" -OutFile "$downloads/$file"
 }
-Get-Content "$downloads/SHA256SUMS.txt" | ForEach-Object {
-    $expected, $file = $_ -split '  ', 2
+foreach ($file in $files) {
+    $entry = Get-Content "$downloads/SHA256SUMS.txt" | Where-Object { $_.EndsWith("  $file") }
+    if (-not $entry) { throw "Hash ausente: $file" }
+    $expected = ($entry -split '  ', 2)[0]
     $actual = (Get-FileHash -LiteralPath "$downloads/$file" -Algorithm SHA256).Hash
     if ($actual.ToLowerInvariant() -ne $expected) { throw "SHA-256 divergente: $file" }
 }
@@ -36,7 +38,7 @@ scp .media-work/anibr-vps-site.tar.gz website/deploy/compose.yaml website/deploy
 ssh playdb "bash /opt/anibr-site/incoming/activate-release.sh $release"
 ```
 
-Interrompa o procedimento se qualquer comando falhar. O ativador valida Nginx antes de publicar, preserva releases anteriores e salva a configuração anterior em `backups/<release>/`. Só o serviço AniBR é recriado.
+Interrompa o procedimento se qualquer comando falhar. O ativador valida Nginx antes de publicar, copia os downloads anteriores sem substituir os arquivos novos, preserva releases anteriores e salva a configuração anterior em `backups/<release>/`. Só o serviço AniBR é recriado.
 
 ## Consultar
 

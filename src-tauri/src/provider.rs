@@ -423,6 +423,7 @@ async fn search_one(query: &str, provider: &str) -> Result<Vec<Anime>, String> {
             synopsis: String::new(),
             genres: vec![],
             status: "Em andamento".into(),
+            format: String::new(),
             total_episodes: 0,
             year: 0,
             provider: provider.into(),
@@ -447,7 +448,7 @@ async fn search_addon(base: &str, query: &str) -> Result<Vec<Anime>, String> {
         let id=catalog.get("id").and_then(Value::as_str).unwrap_or("top");
         let url=if query.is_empty(){format!("{root}/catalog/{kind}/{id}.json")}else{format!("{root}/catalog/{kind}/{id}/search={}.json",urlencoding::encode(query))};
         let Ok(response)=client()?.get(url).timeout(addon_timeout(base)).send().await else {continue}; let Ok(response)=response.error_for_status() else {continue}; let Ok(json)=response.json::<Value>().await else {continue};
-        for m in json.get("metas").and_then(Value::as_array).into_iter().flatten() { out.push(Anime{id:m.get("id").and_then(Value::as_str).unwrap_or_default().into(),title:m.get("name").and_then(Value::as_str).unwrap_or("Sem título").into(),title_ptbr:String::new(),cover_url:m.get("poster").and_then(Value::as_str).unwrap_or_default().into(),banner_url:m.get("background").and_then(Value::as_str).unwrap_or_default().into(),synopsis:m.get("description").and_then(Value::as_str).unwrap_or_default().into(),genres:m.get("genres").and_then(Value::as_array).map(|a|a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default(),status:String::new(),total_episodes:0,year:m.get("releaseInfo").and_then(Value::as_str).and_then(|s|s.get(0..4)).and_then(|s|s.parse().ok()).unwrap_or(0),provider:format!("addon:{root}|{kind}"),available_languages:vec![],latest_episode:0.0,aired_at:0,confirmed_release:false,rating:0.0}); }
+        for m in json.get("metas").and_then(Value::as_array).into_iter().flatten() { out.push(Anime{id:m.get("id").and_then(Value::as_str).unwrap_or_default().into(),title:m.get("name").and_then(Value::as_str).unwrap_or("Sem título").into(),title_ptbr:String::new(),cover_url:m.get("poster").and_then(Value::as_str).unwrap_or_default().into(),banner_url:m.get("background").and_then(Value::as_str).unwrap_or_default().into(),synopsis:m.get("description").and_then(Value::as_str).unwrap_or_default().into(),genres:m.get("genres").and_then(Value::as_array).map(|a|a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default(),status:String::new(),format:if kind=="movie"{"MOVIE".into()}else{String::new()},total_episodes:0,year:m.get("releaseInfo").and_then(Value::as_str).and_then(|s|s.get(0..4)).and_then(|s|s.parse().ok()).unwrap_or(0),provider:format!("addon:{root}|{kind}"),available_languages:vec![],latest_episode:0.0,aired_at:0,confirmed_release:false,rating:0.0}); }
     }
     out.retain(|a|!a.id.is_empty()); Ok(out)
 }
@@ -457,7 +458,7 @@ pub async fn recent_releases() -> Result<Vec<Anime>, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
         .as_secs() as i64;
-    let query = r#"query ($to:Int){Page(page:1,perPage:50){airingSchedules(airingAt_lesser:$to,sort:TIME_DESC){episode airingAt media{id title{romaji english} description(asHtml:false) genres seasonYear averageScore isAdult coverImage{extraLarge large} bannerImage}}}}"#;
+    let query = r#"query ($to:Int){Page(page:1,perPage:50){airingSchedules(airingAt_lesser:$to,sort:TIME_DESC){episode airingAt media{id format title{romaji english} description(asHtml:false) genres seasonYear averageScore isAdult coverImage{extraLarge large} bannerImage}}}}"#;
     let body = serde_json::json!({"query":query,"variables":{"to":now}});
     let json: Value = client()?
         .post("https://graphql.anilist.co")
@@ -482,7 +483,7 @@ pub async fn recent_releases() -> Result<Vec<Anime>, String> {
             banner_url: media.get("bannerImage").and_then(Value::as_str).unwrap_or_default().into(),
             synopsis: media.get("description").and_then(Value::as_str).unwrap_or_default().into(),
             genres: media.get("genres").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default(),
-            status: "Lançamento confirmado".into(), total_episodes: 0,
+            status: "Lançamento confirmado".into(), format: media.get("format").and_then(Value::as_str).unwrap_or_default().into(), total_episodes: 0,
             year: media.get("seasonYear").and_then(Value::as_i64).unwrap_or_default(),
             provider: "addon:https://anime-kitsu.strem.fun|anime".into(),
             available_languages: vec!["Aguardando fonte".into()], latest_episode: episode,
@@ -505,7 +506,8 @@ fn anilist_media(media: &Value) -> Option<Anime> {
         cover_url: media.pointer("/coverImage/extraLarge").and_then(Value::as_str).or_else(||media.pointer("/coverImage/large").and_then(Value::as_str)).unwrap_or_default().into(),
         banner_url: media.get("bannerImage").and_then(Value::as_str).unwrap_or_default().into(), synopsis,
         genres: media.get("genres").and_then(Value::as_array).map(|a|a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default(),
-        status: media.get("status").and_then(Value::as_str).unwrap_or_default().into(), total_episodes: media.get("episodes").and_then(Value::as_i64).unwrap_or_default(),
+        status: media.get("status").and_then(Value::as_str).unwrap_or_default().into(),
+        format: media.get("format").and_then(Value::as_str).unwrap_or_default().into(), total_episodes: media.get("episodes").and_then(Value::as_i64).unwrap_or_default(),
         year: media.get("seasonYear").and_then(Value::as_i64).unwrap_or_default(),
         provider: "addon:https://anime-kitsu.strem.fun|anime".into(), available_languages: vec![],
         latest_episode: 0.0, aired_at: 0, confirmed_release: false,
@@ -526,7 +528,7 @@ pub async fn query_anilist(query: &str, variables: Value) -> Result<Value, Strin
 }
 
 pub async fn anilist_home() -> Result<HomeFeeds, String> {
-    let fields = "id title{english romaji} status seasonYear averageScore episodes description(asHtml:false) genres isAdult coverImage{extraLarge large} bannerImage";
+    let fields = "id format title{english romaji} status seasonYear averageScore episodes description(asHtml:false) genres isAdult coverImage{extraLarge large} bannerImage";
     let query = format!("query {{ trending:Page(page:1,perPage:24){{media(type:ANIME,isAdult:false,sort:TRENDING_DESC){{{fields}}}}} popular:Page(page:1,perPage:24){{media(type:ANIME,isAdult:false,sort:POPULARITY_DESC){{{fields}}}}} recent:Page(page:1,perPage:24){{media(type:ANIME,isAdult:false,sort:ID_DESC){{{fields}}}}} }}");
     let json:Value=client()?.post("https://graphql.anilist.co").json(&serde_json::json!({"query":query})).send().await.map_err(|e|e.to_string())?.error_for_status().map_err(|e|e.to_string())?.json().await.map_err(|e|e.to_string())?;
     let parse = |path:&str| json.pointer(path).and_then(Value::as_array).into_iter().flatten().filter_map(anilist_media).collect::<Vec<_>>();
@@ -588,7 +590,8 @@ pub fn configured_manifest(manifest:&Value)->Result<(),String> {
 }
 pub async fn episode_support(base: &str, kind: &str, episode_id: &str) -> Result<bool,String> {
     // An opaque scraper ID is meaningful only to its original provider.
-    if !episode_id.contains(':') { return Err("ID de episódio não verificável".into()); }
+    let bare_movie_imdb=kind=="movie"&&episode_id.strip_prefix("tt").map(|id|!id.is_empty()&&id.bytes().all(|byte|byte.is_ascii_digit())).unwrap_or(false);
+    if !episode_id.contains(':')&&!bare_movie_imdb { return Err("ID de episódio não verificável".into()); }
     let http=client()?;
     static MANIFESTS:OnceLock<Mutex<HashMap<String,(std::time::Instant,Value)>>>=OnceLock::new();
     let cache=MANIFESTS.get_or_init(||Mutex::new(HashMap::new()));
@@ -640,11 +643,12 @@ pub async fn episodes(anime_id: &str, season: i64, provider: &str) -> Result<Vec
         let meta=json.get("meta").ok_or("A fonte não encontrou este identificador de anime")?;
         let canonical_id=meta.get("id").and_then(Value::as_str).ok_or("Metadados sem identificador verificável")?;
         validate_season_mapping(anime_id,canonical_id).await?;
-        let videos=crate::episode_ids::validate_metadata_episodes(meta,canonical_id)?;
-        if canonical_id.starts_with("kitsu:")&&videos.iter().any(|video|video.get("id").and_then(Value::as_str).map(|id|!id.starts_with(&format!("{canonical_id}:"))).unwrap_or(true)) {
+        let is_movie=meta.get("type").and_then(Value::as_str)==Some("movie");
+        let videos=if is_movie{crate::movie_ids::videos(meta,canonical_id)?}else{crate::episode_ids::validate_metadata_episodes(meta,canonical_id)?};
+        if !is_movie&&canonical_id.starts_with("kitsu:")&&videos.iter().any(|video|video.get("id").and_then(Value::as_str).map(|id|!id.starts_with(&format!("{canonical_id}:"))).unwrap_or(true)) {
             return Err("A fonte retornou episódios de outro identificador de anime".into());
         }
-        let mut out=videos.into_iter().filter_map(|v|{let n=v.get("episode").and_then(Value::as_f64)?;let s=v.get("season").and_then(Value::as_i64).unwrap_or(1);if s!=season{return None}Some(Episode{id:v.get("id").and_then(Value::as_str).unwrap_or_default().into(),anime_id:anime_id.into(),season_id:format!("{anime_id}:{s}"),season:s,number:n,title:v.get("title").and_then(Value::as_str).unwrap_or("Episódio").into(),duration:0,air_date:v.get("released").and_then(Value::as_str).unwrap_or_default().into(),thumbnail:v.get("thumbnail").and_then(Value::as_str).unwrap_or_default().into()})}).collect::<Vec<_>>();out.sort_by(|a,b|a.number.total_cmp(&b.number));return Ok(out)
+        let mut out=videos.into_iter().filter_map(|v|{let n=v.get("episode").and_then(Value::as_f64)?;let s=v.get("season").and_then(Value::as_i64).unwrap_or(1);if s!=season{return None}Some(Episode{id:v.get("id").and_then(Value::as_str).unwrap_or_default().into(),anime_id:anime_id.into(),season_id:format!("{anime_id}:{s}"),season:s,number:n,is_movie,title:v.get("title").and_then(Value::as_str).unwrap_or("Episódio").into(),duration:0,air_date:v.get("released").and_then(Value::as_str).unwrap_or_default().into(),thumbnail:v.get("thumbnail").and_then(Value::as_str).unwrap_or_default().into()})}).collect::<Vec<_>>();out.sort_by(|a,b|a.number.total_cmp(&b.number));return Ok(out)
     }
     let url = if provider == "goyabu" {
         format!("https://goyabu.to/anime/{anime_id}")
@@ -664,6 +668,7 @@ pub async fn episodes(anime_id: &str, season: i64, provider: &str) -> Result<Vec
                 season_id: anime_id.into(),
                 season,
                 number: n,
+                is_movie:false,
                 title: format!("Episódio {n}"),
                 duration: 0,
                 air_date: String::new(),
@@ -684,6 +689,7 @@ pub async fn episodes(anime_id: &str, season: i64, provider: &str) -> Result<Vec
                         season_id: anime_id.into(),
                         season,
                         number: n,
+                        is_movie:false,
                         title: format!("Episódio {n}"),
                         duration: 0,
                         air_date: String::new(),
@@ -722,14 +728,15 @@ pub async fn verified_episode_mapping(episode_id:&str,season:i64,episode:f64)->R
     crate::episode_ids::from_metadata(&meta,episode_id)
 }
 async fn canonical_episode_metadata(episode_id:&str)->Result<Option<Value>,String>{
-    let Some((canonical,_))=episode_id.rsplit_once(':') else {return Ok(None);};
-    let Some(kitsu)=canonical.strip_prefix("kitsu:") else {return Ok(None);};
+    let Some(rest)=episode_id.strip_prefix("kitsu:") else {return Ok(None);};
+    let kitsu=rest.split(':').next().unwrap_or_default();
+    let canonical=format!("kitsu:{kitsu}");
     if kitsu.is_empty()||!kitsu.chars().all(|c|c.is_ascii_digit()){return Err("Identificador Kitsu inválido para conversão de episódio".into());}
     static METADATA:OnceLock<Mutex<HashMap<String,(std::time::Instant,Value)>>>=OnceLock::new();
     let cache=METADATA.get_or_init(||Mutex::new(HashMap::new()));
-    let existing=cache.lock().ok().and_then(|items|items.get(canonical).filter(|(time,_)|time.elapsed().as_secs()<900).map(|(_,value)|value.clone()));
+    let existing=cache.lock().ok().and_then(|items|items.get(canonical.as_str()).filter(|(time,_)|time.elapsed().as_secs()<900).map(|(_,value)|value.clone()));
     let meta=if let Some(meta)=existing{meta}else{
-        let response=client()?.get(format!("https://anime-kitsu.strem.fun/meta/anime/{}.json",urlencoding::encode(canonical))).send().await.map_err(|_|"Não foi possível consultar a conversão de temporada/episódio")?;
+        let response=client()?.get(format!("https://anime-kitsu.strem.fun/meta/anime/{}.json",urlencoding::encode(&canonical))).send().await.map_err(|_|"Não foi possível consultar a conversão de temporada/episódio")?;
         if !response.status().is_success(){return Err("Conversão de temporada/episódio indisponível".into());}
         let data:Value=response.json().await.map_err(|_|"Resposta de conversão inválida")?;
         let meta=data.get("meta").cloned().ok_or("A conversão não retornou metadados desta parte")?;
@@ -737,6 +744,39 @@ async fn canonical_episode_metadata(episode_id:&str)->Result<Option<Value>,Strin
     };
     Ok(Some(meta))
 }
+pub async fn is_canonical_movie(episode_id:&str)->Result<bool,String>{
+    Ok(canonical_episode_metadata(episode_id).await?.map(|meta|meta.get("type").and_then(Value::as_str)==Some("movie")).unwrap_or(false))
+}
+
+pub async fn verified_movie_identity(anime_id:&str,movie_id:&str,season:i64,episode:f64)->Result<crate::movie_ids::MovieIdentity,String>{
+    let Some(meta)=canonical_episode_metadata(movie_id).await? else {return Err("Filme sem identificação Kitsu verificável".into());};
+    let canonical=meta.get("id").and_then(Value::as_str).ok_or("Metadados do filme sem identificador")?;
+    validate_season_mapping(anime_id,canonical).await?;
+    if anime_id.starts_with("kitsu:")&&anime_id!=canonical{return Err("A identificação do filme pertence a outra obra".into());}
+    crate::movie_ids::from_metadata(&meta,movie_id,season,episode)
+}
+
+pub async fn source_movie_query(base:&str,movie:&crate::movie_ids::MovieIdentity)->Result<(String,String),String>{
+    if let Some(imdb)=movie.imdb_id.as_ref(){
+        if matches!(episode_support(base,"movie",imdb).await,Ok(true)){return Ok((imdb.clone(),"movie".into()));}
+    }
+    let mut error=None;
+    for kind in ["movie","anime"] {
+        match episode_support(base,kind,&movie.canonical_id).await {
+            Ok(true)=>return Ok((movie.canonical_id.clone(),kind.into())),
+            Err(message)=>error=Some(message),_=>{}
+        }
+    }
+    Err(error.unwrap_or("Esta fonte não aceita o identificador confirmado do filme".into()))
+}
+
+pub async fn resolve_addon_movie(base:&str,movie:&crate::movie_ids::MovieIdentity,identity:Option<&crate::stream_identity::SeasonIdentity>)->Result<(Vec<StreamSource>,usize),String>{
+    let (id,kind)=source_movie_query(base,movie).await?;
+    let mut options=streams(&id,"",&format!("addon:{base}|{kind}")).await?;
+    let rejected=crate::stream_identity::filter_movie_streams(&mut options,identity);
+    Ok((options,rejected))
+}
+
 pub struct SourceEpisodeQuery {
     pub episode_id:String,
     pub kind:String,
@@ -805,7 +845,7 @@ pub async fn stream_season_identity(anime_id:&str)->Result<Option<crate::stream_
     static IDENTITIES:OnceLock<Mutex<HashMap<i64,(std::time::Instant,crate::stream_identity::SeasonIdentity)>>>=OnceLock::new();
     let cache=IDENTITIES.get_or_init(||Mutex::new(HashMap::new()));
     if let Some(identity)=cache.lock().ok().and_then(|items|items.get(&id).filter(|(time,_)|time.elapsed().as_secs()<3600).map(|(_,value)|value.clone())){return Ok(Some(identity));}
-    let data=query_anilist("query StreamSeasonIdentity($id:Int!){Media(id:$id,type:ANIME){id title{english romaji native} relations{edges{relationType node{id type title{english romaji native}}}}}}",serde_json::json!({"id":id})).await.map_err(|_|"Não foi possível conferir a identificação das fontes no AniList. Verifique a conexão e tente novamente.")?;
+    let data=query_anilist("query StreamSeasonIdentity($id:Int!){Media(id:$id,type:ANIME){id format title{english romaji native} relations{edges{relationType node{id type title{english romaji native}}}}}}",serde_json::json!({"id":id})).await.map_err(|_|"Não foi possível conferir a identificação das fontes no AniList. Verifique a conexão e tente novamente.")?;
     let identity=crate::stream_identity::SeasonIdentity::from_media(&data["Media"])?;
     if let Ok(mut items)=cache.lock(){items.insert(id,(std::time::Instant::now(),identity.clone()));}
     Ok(Some(identity))
@@ -884,10 +924,15 @@ pub async fn streams(
         }).collect::<Vec<_>>();
         if uses_explicit_season_ids(base) {
             for batch in out.chunks_mut(3) {
-                let probes=batch.iter().map(|stream|{let url=stream.url.clone();let probe=stream.format!="Torrent"&&!stream.is_hls;
-                    tauri::async_runtime::spawn(async move {probe&&hls_response(&url).await})}).collect::<Vec<_>>();
-                for (stream,probe) in batch.iter_mut().zip(probes) {
-                    if matches!(probe.await,Ok(true)){stream.is_hls=true;stream.format="HLS".into();}
+                // Dropping an addon lookup must also abort its nested probes.
+                let mut probes=tokio::task::JoinSet::new();
+                for (index,stream) in batch.iter().enumerate() {
+                    let url=stream.url.clone();
+                    let probe=stream.format!="Torrent"&&!stream.is_hls;
+                    probes.spawn(async move {(index,probe&&hls_response(&url).await)});
+                }
+                while let Some(result)=probes.join_next().await {
+                    if let Ok((index,true))=result {batch[index].is_hls=true;batch[index].format="HLS".into();}
                 }
             }
         }

@@ -10,6 +10,7 @@ pub struct SeasonIdentity {
     requested: Vec<String>,
     other_parts: Vec<String>,
     pub has_prequel: bool,
+    pub is_movie: bool,
 }
 
 fn normalized_title(text: &str) -> String {
@@ -69,6 +70,7 @@ impl SeasonIdentity {
         Ok(Self {
             requested,
             other_parts,
+            is_movie: media.get("format").and_then(Value::as_str)==Some("MOVIE"),
             has_prequel: media
                 .pointer("/relations/edges")
                 .and_then(Value::as_array)
@@ -116,7 +118,8 @@ fn coordinates(label: &str, include_x: bool) -> Vec<(u64, u64)> {
         .captures_iter(&label).filter_map(|c| Some((c[1].parse().ok()?, c[2].parse().ok()?))).collect::<Vec<_>>();
     if include_x {
         pairs.extend(X.get_or_init(|| Regex::new(r"(?i)\b0*(\d+)x0*(\d+)(?:v\d+)?\b").unwrap())
-            .captures_iter(&label).filter_map(|c| Some((c[1].parse().ok()?, c[2].parse().ok()?))));
+            .captures_iter(&label).filter_map(|c| Some((c[1].parse().ok()?, c[2].parse().ok()?)))
+            .filter(|pair|!matches!(pair,(640,480)|(720,480)|(720,576)|(768,576)|(854,480)|(1280,720)|(1920,1080)|(2560,1440)|(3840,2160)|(4096,2160)|(7680,4320))));
     }
     pairs
 }
@@ -158,6 +161,22 @@ pub fn filter_episode_streams(
         coordinates(&stream.quality, true).iter().all(|(s, e)| *s == season && *e as f64 == episode)
     });
     before - streams.len()
+}
+
+/// Movie IDs identify the feature itself. Some providers decorate it with
+/// artificial T01 EP01 labels; those do not turn the request into a series.
+pub fn filter_movie_streams(streams:&mut Vec<StreamSource>,identity:Option<&SeasonIdentity>)->usize {
+    static TV_COLLECTION:OnceLock<Regex>=OnceLock::new();
+    let tv_collection=TV_COLLECTION.get_or_init(||Regex::new(r"(?i)\b(?:complete[ ._-]+(?:series|season)|(?:series|season|temporada)[ ._-]+(?:complete|completa)|s0*\d+[ ._-]+complete)\b").unwrap());
+    let before=streams.len();
+    streams.retain(|stream| {
+        identity.map(|id|id.accepts(stream)).unwrap_or(true)
+            && coordinates(&stream.quality,true).iter().all(|pair|*pair==(1,1))
+            && season_markers(&stream.quality).iter().all(|season|*season==1)
+            && !collection_label(&stream.quality)
+            && !tv_collection.is_match(&stream.quality)
+    });
+    before-streams.len()
 }
 
 /// The Fenix IMDb route must explicitly confirm the requested coordinates.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 const result=await build({entryPoints:[fileURLToPath(new URL('../src/torrent-selection.ts',import.meta.url))],bundle:true,write:false,format:'esm',platform:'node'});
-const {resolveTorrentEpisode,rankedSourceIndices,streamDisplayTitle,nextSourceIndex,torrentPackageConflicts}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+const {resolveTorrentEpisode,resolveTorrentMovie,rankedSourceIndices,streamDisplayTitle,nextSourceIndex,nextReadySourceIndex,torrentPackageConflicts}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
 const target={season:1,episode:1,title:'Demon Slayer: Kimetsu no Yaiba',aliases:['Kimetsu no Yaiba']};
 test('Demon Slayer screenshot package selects S01E01 without an addon index or user prompt',()=>{
   const files=Array.from({length:26},(_,i)=>({index:i,name:'[Judas] Kimetsu no Yaiba - S01E'+String(i+1).padStart(2,'0')+'.mkv'}));
@@ -155,4 +155,110 @@ test('verified global episode coordinates identify a split cour without a redund
   const part={season:3,episode:13,title:'Attack on Titan Season 3 Part 2',aliases:['Shingeki no Kyojin Season 3 Part 2']};
   assert.equal(resolveTorrentEpisode([{index:8,name:'Shingeki no Kyojin S03E13.mkv'}],part).index,8);
   assert.equal(resolveTorrentEpisode([{index:8,name:'Shingeki no Kyojin Part 1 S03E13.mkv'}],part).reason,'unmatched');
+});
+
+
+const movies=[
+  {title:'Demon Slayer: Kimetsu no Yaiba Infinity Castle',aliases:['Kimetsu no Yaiba: Mugenjou-hen Movie 1 - Akaza Sairai'],filename:'[SubsPlease] Demon Slayer - Kimetsu no Yaiba Infinity Castle (2025) [1080p].mkv'},
+  {title:'Your Name.',aliases:['Kimi no Na wa.'],filename:'[Judas] Your.Name.2016.1080p.BluRay.x265.mkv'},
+  {title:'Spirited Away',aliases:['Sen to Chihiro no Kamikakushi'],filename:'[Group] Spirited Away (2001) [1080p] [HEVC].mkv'},
+];
+test('three real movie titles select their actual file without synthetic episode coordinates',()=>{
+  for(const movie of movies){
+    assert.deepEqual(resolveTorrentMovie([{index:8,name:movie.filename}],movie),{index:8,reason:'matched'},movie.title);
+  }
+});
+test('movie selection excludes sample, trailer and extras even with a matching movie folder',()=>{
+  for(const movie of movies){
+    const files=[{index:1,name:movie.title+'/sample.mp4'},{index:2,name:movie.title+'/trailer.mkv'},{index:3,name:movie.title+'/Extras/video.mkv'},{index:8,name:movie.filename}];
+    assert.deepEqual(resolveTorrentMovie(files,movie),{index:8,reason:'matched'},movie.title);
+  }
+});
+test('a generic movie file requires the exact movie folder or non-collection package',()=>{
+  const movie=movies[1];
+  assert.equal(resolveTorrentMovie([{index:0,name:'video.mkv'}],movie).reason,'unmatched');
+  assert.equal(resolveTorrentMovie([{index:0,name:'video.mkv'}],{...movie,packageTitle:'Anime Movie Collection'}).reason,'unmatched');
+  assert.equal(resolveTorrentMovie([{index:7,name:'video.mkv'}],{...movie,packageTitle:'Your Name. (2016) [1080p]'}).index,7);
+  assert.equal(resolveTorrentMovie([{index:7,name:'Movies/Your Name. (2016)/Filme.mkv'}],movie).index,7);
+  assert.equal(resolveTorrentMovie([{index:0,name:'Spirited Away.mkv'}],{...movie,packageTitle:'Your Name. (2016) [1080p]'}).reason,'unmatched');
+});
+test('movie collections choose only the named work and reject ambiguous editions',()=>{
+  const collection={...movies[1],packageTitle:'Anime Movie Collection'};
+  assert.equal(resolveTorrentMovie(movies.map((movie,index)=>({index,name:movie.filename})),collection).index,1);
+  assert.equal(resolveTorrentMovie([{index:0,name:'Your Name (2016) [1080p].mkv'},{index:3,name:'Your Name (2016) [2160p].mkv'}],collection).reason,'ambiguous');
+  assert.equal(resolveTorrentMovie([{index:0,name:'Movie Collection/video.mkv'}],collection).reason,'unmatched');
+});
+test('a related film, numbered sequel or TV episode never becomes the requested movie',()=>{
+  const movie=movies[1];
+  for(const name of ['Your Name 2.mkv','Your Name (Part 2).mkv','Your Name [1080p] [Part 2].mkv','Your Name 1080p Part 2.mkv','Your Name S01E01.mkv','Your Name 1x01.mkv','Your Name/Episode 1.mkv','Your Name/Season 1/video.mkv']){
+    assert.equal(resolveTorrentMovie([{index:0,name}],movie).reason,'unmatched',name);
+  }
+  assert.equal(resolveTorrentMovie([{index:0,name:'video.mkv'}],{...movie,packageTitle:'Your Name 2 (2026) [1080p]'}).reason,'unmatched');
+  assert.equal(resolveTorrentMovie([{index:0,name:'Kimetsu no Yaiba Mugen Train.mkv'}],movies[0]).reason,'unmatched');
+  assert.equal(resolveTorrentEpisode([{index:0,name:movies[0].filename}],target).reason,'unmatched');
+});
+
+
+test('movie filenames may combine only known alternate titles in parentheses',()=>{
+  const movie=movies[1];
+  for(const name of ['[Judas] Kimi no Na wa. (Your Name.) (2016) [1080p].mkv','Your Name (Kimi no Na wa.) (2016) (1080p HEVC 10bit Dual Audio).mkv']){
+    assert.equal(resolveTorrentMovie([{index:7,name}],movie).index,7,name);
+  }
+  for(const name of ['Your Name (Spirited Away) (2016) [1080p].mkv','Your Name 1080p (Weathering with You).mkv','Your Name (1080p Weathering with You).mkv','Your Name (Your Name 2) [1080p].mkv','Your Name (2) [1080p].mkv','Your Name 1080p (Name).mkv']){
+    assert.equal(resolveTorrentMovie([{index:7,name}],movie).reason,'unmatched',name);
+  }
+  const evangelion={title:'Evangelion: 1.0 You Are (Not) Alone'};
+  assert.equal(resolveTorrentMovie([{index:8,name:'Evangelion 1.0 You Are (Not) Alone (2007) [1080p].mkv'}],evangelion).index,8);
+});
+
+
+test('known pixel dimensions are technical movie tags and never episodic coordinates',()=>{
+  const movie=movies[1];
+  for(const size of ['640x480','720x480','720x576','768x576','854x480','1280x720','1920x1080','2560x1440','3840x2160','4096x2160','7680x4320']){
+    for(const name of ['[Group] Your Name (2016) ['+size+'].mkv','Your.Name.'+size+'.WEB-DL.mkv','Your Name ('+size+').mkv']){
+      assert.equal(resolveTorrentMovie([{index:7,name}],movie).index,7,name);
+    }
+    assert.equal(resolveTorrentMovie([{index:7,name:'video.mkv'}],{...movie,packageTitle:'Your Name (2016) ['+size+']'}).index,7,size);
+  }
+  for(const name of ['Your Name 1x01.mkv','Your Name 2x01.mkv','Your Name [1920x1080] 1x01.mkv','Your Name 1921x1080.mkv']){
+    assert.equal(resolveTorrentMovie([{index:7,name}],movie).reason,'unmatched',name);
+  }
+});
+
+
+test('progressive discovery waits for a direct source before starting an early torrent',()=>{
+  const sources=[source(999)],attempted=new Set();
+  const next=(finished)=>nextReadySourceIndex(rankedSourceIndices(sources,'legendado','auto'),sources,attempted,finished);
+  assert.equal(next(false),undefined);
+  sources.push(source(null,'1080p','MP4'));
+  assert.equal(next(false),1);
+  assert.equal(next(true),1);
+});
+test('torrent-only discovery chooses the highest seed count after every source has replied',()=>{
+  const sources=[source(10)],attempted=new Set();
+  const next=(finished)=>nextReadySourceIndex(rankedSourceIndices(sources,'legendado','auto'),sources,attempted,finished);
+  assert.equal(next(false),undefined);
+  sources.push(source(999));
+  assert.equal(next(false),undefined);
+  assert.equal(next(true),1);
+});
+test('a failed direct video waits for pending direct sources before falling back to torrents',()=>{
+  const sources=[source(null,'1080p','MP4'),source(999)],attempted=new Set([0]);
+  const next=(finished)=>nextReadySourceIndex(rankedSourceIndices(sources,'legendado','auto'),sources,attempted,finished);
+  assert.equal(next(false),undefined);
+  sources.push(source(null,'720p','HLS'));
+  assert.equal(next(false),2);
+  attempted.add(2);
+  assert.equal(next(false),undefined);
+  assert.equal(next(true),1);
+  assert.equal(nextReadySourceIndex(rankedSourceIndices(sources,'legendado','auto'),sources,attempted,true,false),undefined);
+});
+test('progressive readiness honors the existing eligible language and quality order',()=>{
+  const sources=[{...source(null,'1080p','MP4'),language:'dublado'},source(999),source(null,'720p','MP4'),source(null,'1080p','HLS')];
+  const order=rankedSourceIndices(sources,'legendado','1080p');
+  assert.deepEqual(order,[3,2,1]);
+  assert.equal(nextReadySourceIndex(order,sources,new Set(),false),3);
+  assert.equal(nextReadySourceIndex(order,sources,new Set([3]),false),2);
+  assert.equal(nextReadySourceIndex(order,sources,new Set([3,2]),false),undefined);
+  assert.equal(nextReadySourceIndex(order,sources,new Set([3,2]),true),1);
 });

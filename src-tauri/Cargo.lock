@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "anipt"
-version = "0.3.8"
+version = "0.3.10"
 dependencies = [
  "axum",
  "dirs 6.0.0",

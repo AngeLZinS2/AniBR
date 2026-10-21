@@ -1,6 +1,6 @@
 [package]
 name = "anipt"
-version = "0.3.8"
+version = "0.3.10"
 description = "AniBR desktop backend"
 authors = ["AniBR contributors"]
 edition = "2021"

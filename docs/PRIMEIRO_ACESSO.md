@@ -1,8 +1,8 @@
 # Primeiro acesso — AniBR
 
-Atualizado em 15/10/2026.
+Atualizado em 16/10/2026 · versão 0.3.9.
 
-A primeira abertura sem perfil local mostra saudação, nome opcional e recepção final. Catálogo e notificações só são consultados após a saída da apresentação. Não existe cadastro nem envio do nome a um serviço.
+A primeira abertura sem perfil local mostra a saudação com **Explorar agora**, que entra diretamente no aplicativo e salva a conclusão com um perfil local anônimo. **Personalizar meu perfil** abre o formulário opcional; informar o nome leva à recepção final e ao botão **Explorar AniBR**. **Explorar sem informar meu nome** entra diretamente a partir do formulário. Catálogo e notificações só são consultados após a saída da apresentação. Não existe cadastro nem envio do nome a um serviço.
 
 ## Interação e animação
 
@@ -13,7 +13,7 @@ A primeira abertura sem perfil local mostra saudação, nome opcional e recepç�
 - Um único decodificador de vídeo; as três máscaras compartilham o mesmo mosaico. Sem nove players, iframes ou pedidos de mídia remota durante o uso.
 - Carrega após a primeira interação. Inatividade recolhe as faixas e pausa. Página oculta pausa; avançar ao formulário ou sair libera vídeo, máscaras, listeners e requestAnimationFrame.
 - O pôster local cobre carregamento e falhas. Movimento reduzido mantém a tela Olá com lettering completo e pôster estático, sem decodificar vídeo. Não avança sozinho para o formulário. O botão Ativar animações e mosaico permite habilitar o movimento explicitamente nesta apresentação; o avanço ao nome continua por ação da pessoa.
-- Nome opcional e “Continuar sem me identificar”. Home saúda pelo nome quando preenchido. Configurações → Seu perfil local permite editar/apagar o nome e rever a apresentação.
+- Nome opcional. “Explorar agora” dispensa o formulário e a recepção final; “Personalizar meu perfil” mantém o fluxo com nome opcional e “Explorar sem informar meu nome”. A Home saúda pelo nome quando preenchido. Configurações → Perfil permite editar/apagar o nome e rever a apresentação.
 - Teclado, foco contido e campos rotulados. Botão de gradiente adaptado do Uiverse, com licença em UIVERSE_LICENSE.md e public/licenses/uiverse.txt.
 
 ## Mídia e reprodução local
@@ -28,11 +28,15 @@ Arquivos distribuídos: frontend/public/media/welcome-mosaic.mp4 e welcome-mosai
 
 ## Persistência
 
-Armazenamento local do WebView, chave anibr-local-profile, versão 1. Nome normalizado, limitado a 40 caracteres e renderizado como texto. Conclusão anônima não cria identidade aleatória. Não altera histórico, favoritos, fontes ou preferências existentes. O nome não está no backup atual.
+Armazenamento local do WebView, chave anibr-local-profile, versão 1. Nome normalizado, limitado a 40 caracteres e renderizado como texto. “Explorar agora” grava completed=true e nome vazio no primeiro acesso; a conclusão anônima não cria identidade aleatória. Ao rever a apresentação, “Explorar agora” preserva o nome existente e “Voltar ao app” fecha sem alterar o perfil. A escolha explícita “Explorar sem informar meu nome” salva o nome vazio. Não altera histórico, favoritos, fontes ou preferências existentes. O nome não está no backup atual.
 
 Uma instalação anterior sem essa chave também vê a apresentação uma vez. Reabrir/atualizar mantendo o identificador e dados preserva a conclusão. Apagar os dados do WebView faz a apresentação reaparecer. Se o armazenamento estiver indisponível, a escolha funciona na sessão e a interface informa que não foi persistida.
 
-## Validação
+## Validação 0.3.9
+
+QA de DOM real em Chromium headless, com origem e armazenamento isolados: “Explorar agora” concluiu o primeiro acesso com nome vazio; movimento reduzido permaneceu ativo; rever a apresentação preservou o nome existente; personalizar com nome passou pelo formulário e pela recepção final. Tab, Shift+Tab e Escape foram conferidos nos diálogos, com retorno do foco ao controle de origem. Nenhum erro de página foi registrado. Três testes de perfil cobrem conclusão anônima, normalização e falha de armazenamento. Esta validação não equivale a uma inspeção do WebView2 nativo.
+
+## Registro histórico — validação inicial
 
 42 testes frontend passaram. Cobrem perfil, falha de armazenamento, geometria vertical/horizontal/diagonal e recolhimento das máscaras. TypeScript/Vite passaram. MP4 decodificado integralmente por FFmpeg sem erro; H.264, 1920×1080 e 24 fps confirmados. Contact sheet de início/meio/fim inspecionada.
 

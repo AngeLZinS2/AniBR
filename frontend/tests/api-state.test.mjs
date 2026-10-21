@@ -33,3 +33,62 @@ test('stream cache cannot bypass coordinate validation or reuse another local se
     assert.equal(calls.length,3);
   }finally{globalThis.window=previous;}
 });
+
+
+test('AniList movie format reaches catalogue and creates one movie item with its own title',async()=>{
+  const previousFetch=globalThis.fetch;api.clearCatalogCache();
+  globalThis.fetch=async(_url,options)=>{
+    const query=JSON.parse(options.body).query;
+    if(query.includes('ReleasedEpisodes'))return {ok:true,json:async()=>({data:{Media:{status:'FINISHED',episodes:1},Page:{airingSchedules:[]}}})};
+    assert.match(query,/\bformat\b/);
+    return {ok:true,json:async()=>({data:{Media:{id:21519,format:'MOVIE',title:{english:'Your Name.',romaji:'Kimi no Na wa.'},status:'FINISHED',episodes:1}}})};
+  };
+  try{
+    const movie={...anime,id:'anilist:21519',title:'Your Name.',format:undefined};
+    assert.equal((await api.metadata(movie)).format,'MOVIE');
+    const episodes=await api.episodes(movie);
+    assert.equal(episodes.length,1);assert.equal(episodes[0].is_movie,true);assert.equal(episodes[0].title,'Your Name.');
+    assert.equal(movie.format,'MOVIE');
+  }finally{globalThis.fetch=previousFetch;api.clearCatalogCache()}
+});
+
+test('browser movie metadata preserves its canonical bare ID instead of appending an episode',async()=>{
+  const previousFetch=globalThis.fetch;api.clearCatalogCache();
+  let meta={id:'kitsu:11614',type:'movie',name:'Your Name.',videos:[{id:'kitsu:11614'}]};
+  globalThis.fetch=async(url)=>String(url).includes('/meta/')?{ok:true,json:async()=>({meta})}:{ok:true,json:async()=>({data:{Media:{status:'FINISHED',episodes:1},Page:{airingSchedules:[]}}})};
+  try{
+    const movie={...anime,id:'anilist:21519',title:'Your Name.',format:'MOVIE'};
+    const [film]=await api.providerEpisodes(movie);
+    assert.equal(film.id,'kitsu:11614');assert.equal(film.is_movie,true);assert.equal(film.title,'Your Name.');
+    assert.equal(film.season,1);assert.equal(film.number,1);
+    api.clearCatalogCache();meta={...meta,id:undefined};
+    await assert.rejects(api.providerEpisodes(movie),/identificador do filme/);
+  }finally{globalThis.fetch=previousFetch;api.clearCatalogCache()}
+});
+
+test('provider TV metadata keeps its episode identity and does not inherit movie semantics',async()=>{
+  const previousFetch=globalThis.fetch;api.clearCatalogCache();
+  globalThis.fetch=async(url)=>String(url).includes('/meta/')?{ok:true,json:async()=>({meta:{id:'kitsu:12',type:'anime',videos:[{id:'kitsu:12:1',season:1,episode:1,title:'Enter Naruto'}]}})}:{ok:true,json:async()=>({data:{Media:{status:'FINISHED',episodes:220},Page:{airingSchedules:[]}}})};
+  try{const [episode]=await api.providerEpisodes(anime);assert.equal(episode.id,'kitsu:12:1');assert.equal(episode.is_movie,false)}finally{globalThis.fetch=previousFetch;api.clearCatalogCache()}
+});
+
+
+test('desktop movie metadata and old single-entry history preserve provider identity and explicit movie report',async()=>{
+  const previous=globalThis.window;api.clearCatalogCache();const calls=[];
+  const movie={...anime,id:'anilist:199',title:'Spirited Away',format:undefined};
+  const canonical={id:'kitsu:176',anime_id:movie.id,season:1,number:1,title:'Spirited Away',is_movie:true,duration:0,thumbnail:''};
+  globalThis.window={__TAURI_INTERNALS__:{invoke:async(command,args)=>{
+    if(command==='get_episodes')return [canonical];
+    if(command==='query_anilist')return {Media:{status:'FINISHED',episodes:1},Page:{airingSchedules:[]}};
+    if(command==='list_addons')return ['https://source.example.test'];
+    assert.equal(command,'get_streams');calls.push(args);return {streams:[],sources:[],is_movie:true};
+  }}};
+  try{
+    const [film]=await api.providerEpisodes(movie);assert.equal(film.id,'kitsu:176');assert.equal(film.is_movie,true);
+    const report=await api.streamReport(movie,film);assert.equal(report.is_movie,true);assert.equal(calls[0].episodeId,'kitsu:176');
+    const oldHistory={...film,id:'kitsu:176:1',is_movie:undefined};
+    const restored=await api.streamReport(movie,oldHistory);assert.equal(restored.is_movie,true);
+    assert.equal(calls[1].episodeId,'kitsu:176:1');assert.equal(calls[1].season,1);assert.equal(calls[1].episodeNumber,1);
+    assert.equal(oldHistory.is_movie,undefined,'API does not guess movie type from a bare/suffixed ID');
+  }finally{globalThis.window=previous;api.clearCatalogCache()}
+});

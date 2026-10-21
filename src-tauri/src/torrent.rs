@@ -5,7 +5,8 @@ use serde::Serialize;
 use tokio::{sync::OnceCell,io::{AsyncReadExt,AsyncSeekExt}};
 
 static ENGINE:OnceCell<Arc<Engine>>=OnceCell::const_new();
-struct Engine {api:Api,token:String,port:u16,active:Mutex<Option<(usize,usize)>>,folder:std::path::PathBuf,operations:tokio::sync::Mutex<()>}
+struct Engine {api:Api,token:String,port:u16,active:Mutex<Option<ActiveTorrent>>,folder:std::path::PathBuf,operations:tokio::sync::Mutex<()>,preparing:std::sync::atomic::AtomicUsize}
+struct ActiveTorrent {id:usize,file:usize,request_id:Option<String>}
 #[derive(Serialize)]
 pub struct TorrentFile {index:usize,name:String,bytes:u64}
 #[derive(Serialize)]
@@ -35,30 +36,59 @@ async fn engine()->Result<Arc<Engine>,String>{
         let session=Session::new_with_opts(folder.clone(),options).await.map_err(|error|format!("Motor torrent: {error}"))?;
         let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.map_err(|_|"Não foi possível abrir streaming local")?;
         let port=listener.local_addr().map_err(|_|"Porta local indisponível")?.port();
-        let engine=Arc::new(Engine{api:Api::new(session,None),token:uuid::Uuid::new_v4().simple().to_string(),port,active:Mutex::new(None),folder,operations:tokio::sync::Mutex::new(())});
+        let engine=Arc::new(Engine{api:Api::new(session,None),token:uuid::Uuid::new_v4().simple().to_string(),port,active:Mutex::new(None),folder,operations:tokio::sync::Mutex::new(()),preparing:std::sync::atomic::AtomicUsize::new(0)});
         let app=Router::new().route("/{token}/{id}/{file}",get(stream_file).options(stream_preflight)).with_state(engine.clone());
         tauri::async_runtime::spawn(async move{let _=axum::serve(listener,app).await;});
         Ok::<_,String>(engine)
     }).await.cloned()
 }
-#[tauri::command]
-pub async fn prepare_torrent(input:String)->Result<PreparedTorrent,String>{
-    if !valid_torrent_input(&input){return Err("Magnet ou URL torrent inválido".into());}
-    let engine=engine().await?;
-    let _operation=engine.operations.lock().await;
-    let response=tokio::time::timeout(std::time::Duration::from_secs(90),engine.api.api_add_torrent(AddTorrent::from_url(&input),Some(AddTorrentOptions{paused:true,only_files:Some(vec![]),sub_folder:Some(uuid::Uuid::new_v4().simple().to_string()),..Default::default()}))).await.map_err(|_|"Torrent sem metadados após 90 segundos; pode não ter peers")?.map_err(|_|"Não foi possível obter metadados do torrent")?;
-    let id=response.id.ok_or("Torrent sem identificação local")?;
-    let handle=engine.api.mgr_handle(id.into()).map_err(|_|"Torrent indisponível")?;
-    tokio::time::timeout(std::time::Duration::from_secs(45),handle.wait_until_initialized()).await.map_err(|_|"Metadados do torrent demoraram demais")?.map_err(|_|"Falha ao inicializar torrent")?;
-    let details=engine.api.api_torrent_details(id.into()).map_err(|_|"Arquivos do torrent indisponíveis")?;
-    let files=details.files.unwrap_or_default().into_iter().enumerate().filter(|(_,file)|video_file(&file.name)).map(|(index,file)|TorrentFile{index,name:file.name,bytes:file.length}).collect::<Vec<_>>();
-    if files.is_empty(){return Err("O torrent não contém arquivos de vídeo reconhecidos".into());}
-    Ok(PreparedTorrent{id,files})
+/// Preparations may wait for peers without holding the playback mutation lock.
+/// Their lease prevents cache cleanup from deleting files/metadata mid-prepare.
+struct Preparation<'a>(&'a std::sync::atomic::AtomicUsize);
+impl Drop for Preparation<'_> {
+    fn drop(&mut self) { self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst); }
+}
+async fn preparation<'a>(engine: &'a Engine, request: &crate::playback_requests::PlaybackRequest) -> Result<Preparation<'a>, String> {
+    let _operation = request.run(engine.operations.lock()).await?;
+    request.check()?;
+    engine.preparing.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Ok(Preparation(&engine.preparing))
 }
 #[tauri::command]
-pub async fn start_torrent(id:usize,file:usize)->Result<TorrentPlayback,String>{
-    let engine=engine().await?;
-    let _operation=engine.operations.lock().await;
+pub async fn prepare_torrent(input: String, request_id: Option<String>) -> Result<PreparedTorrent, String> {
+    let request = crate::playback_requests::request(request_id.as_deref())?;
+    request.check()?;
+    if !valid_torrent_input(&input) { return Err("Magnet ou URL torrent inválido".into()); }
+    let engine = request.run(engine()).await??;
+    let _preparation = preparation(&engine, &request).await?;
+    let response = request.run(tokio::time::timeout(std::time::Duration::from_secs(90),
+        engine.api.api_add_torrent(AddTorrent::from_url(&input), Some(AddTorrentOptions {
+            paused: true, only_files: Some(vec![]),
+            sub_folder: Some(uuid::Uuid::new_v4().simple().to_string()), ..Default::default()
+        }))
+    )).await?.map_err(|_| "Torrent sem metadados após 90 segundos; pode não ter peers")?
+        .map_err(|_| "Não foi possível obter metadados do torrent")?;
+    let id = response.id.ok_or("Torrent sem identificação local")?;
+    let handle = engine.api.mgr_handle(id.into()).map_err(|_| "Torrent indisponível")?;
+    request.run(tokio::time::timeout(std::time::Duration::from_secs(45), handle.wait_until_initialized()))
+        .await?.map_err(|_| "Metadados do torrent demoraram demais")?.map_err(|_| "Falha ao inicializar torrent")?;
+    let details = engine.api.api_torrent_details(id.into()).map_err(|_| "Arquivos do torrent indisponíveis")?;
+    let files = details.files.unwrap_or_default().into_iter().enumerate()
+        .filter(|(_, file)| video_file(&file.name))
+        .map(|(index, file)| TorrentFile { index, name: file.name, bytes: file.length }).collect::<Vec<_>>();
+    if files.is_empty() { return Err("O torrent não contém arquivos de vídeo reconhecidos".into()); }
+    // Added handles remain paused with no selected files until start_torrent;
+    // cancellation must not forget a handle that another session may reuse.
+    request.check()?;
+    Ok(PreparedTorrent { id, files })
+}
+#[tauri::command]
+pub async fn start_torrent(id:usize,file:usize,request_id:Option<String>)->Result<TorrentPlayback,String>{
+    let request=crate::playback_requests::request(request_id.as_deref())?;
+    request.check()?;
+    let engine=request.run(engine()).await??;
+    let _operation=request.run(engine.operations.lock()).await?;
+    request.check()?;
     let details=engine.api.api_torrent_details(id.into()).map_err(|_|"Torrent indisponível")?;
     let files=details.files.ok_or("Torrent sem lista de arquivos")?;
     let selected=files.get(file).filter(|file|video_file(&file.name)).ok_or("Escolha um arquivo de vídeo válido")?;
@@ -71,19 +101,29 @@ pub async fn start_torrent(id:usize,file:usize)->Result<TorrentPlayback,String>{
         if cache_would_exceed(folder_bytes(&engine.folder)?,existing,selected.length,quota){return Err("Quota global do cache atingida. Limpe os torrents inativos ou aumente a quota nas configurações.".into());}
     }
     let previous=engine.active.lock().map_err(|_|"Estado torrent indisponível")?.take();
-    if let Some((previous,_))=previous{let _=engine.api.api_torrent_action_pause(previous.into()).await;}
+    if let Some(previous)=previous{let _=engine.api.api_torrent_action_pause(previous.id.into()).await;}
     engine.api.api_torrent_action_update_only_files(id.into(),&HashSet::from([file])).await.map_err(|_|"Não foi possível selecionar o arquivo")?;
     engine.api.api_torrent_action_start(id.into()).await.map_err(|_|"Não foi possível iniciar torrent")?;
-    *engine.active.lock().map_err(|_|"Estado torrent indisponível")?=Some((id,file));
+    if let Err(error)=request.check(){let _=engine.api.api_torrent_action_pause(id.into()).await;return Err(error);}
+    *engine.active.lock().map_err(|_|"Estado torrent indisponível")?=Some(ActiveTorrent{id,file,request_id});
     Ok(TorrentPlayback{url:format!("http://127.0.0.1:{}/{}/{id}/{file}",engine.port,engine.token),file:selected.name.clone()})
 }
 #[tauri::command]
-pub async fn stop_torrent(id:usize)->Result<(),String>{
-    if let Some(engine)=ENGINE.get(){
-        let active=engine.active.lock().map_err(|_|"Estado torrent indisponível")?.as_ref().map(|(active,_)|*active)==Some(id);
-        if active{*engine.active.lock().map_err(|_|"Estado torrent indisponível")?=None;}
-        engine.api.api_torrent_action_pause(id.into()).await.map_err(|_|"Não foi possível pausar torrent")?;
-    }Ok(())
+pub async fn stop_torrent(id: usize, request_id: Option<String>) -> Result<(), String> {
+    if let Some(engine) = ENGINE.get() {
+        // Start and stop must share the same mutation lock. An old UI response
+        // may refer to the same infohash/id now playing in a newer request.
+        let _operation = engine.operations.lock().await;
+        let matches = {
+            let active = engine.active.lock().map_err(|_| "Estado torrent indisponível")?;
+            active.as_ref().is_some_and(|active| active.id == id &&
+                request_id.as_ref().map(|owner| active.request_id.as_ref() == Some(owner)).unwrap_or(true))
+        };
+        if request_id.is_some() && !matches { return Ok(()); }
+        if matches { *engine.active.lock().map_err(|_| "Estado torrent indisponível")? = None; }
+        engine.api.api_torrent_action_pause(id.into()).await.map_err(|_| "Não foi possível pausar torrent")?;
+    }
+    Ok(())
 }
 #[tauri::command]
 pub async fn torrent_stats(id:usize)->Result<serde_json::Value,String>{
@@ -119,6 +159,7 @@ pub fn torrent_cache_info()->Result<serde_json::Value,String>{
 #[tauri::command]
 pub async fn clear_torrent_cache()->Result<serde_json::Value,String>{
     let engine=engine().await?;let _operation=engine.operations.lock().await;
+    if engine.preparing.load(std::sync::atomic::Ordering::SeqCst)>0{return Err("Aguarde ou cancele a preparação do torrent antes de limpar o cache.".into());}
     if engine.active.lock().map_err(|_|"Estado do cache indisponível")?.is_some(){return Err("Feche o player antes de limpar o cache.".into());}
     if engine.folder.symlink_metadata().map_err(|_|"Cache indisponível")?.file_type().is_symlink(){return Err("O cache não pode ser um link para outra pasta.".into());}
     let root=engine.folder.canonicalize().map_err(|_|"Cache indisponível")?;
@@ -150,7 +191,7 @@ fn stream_cors(response:&mut Response,headers:&HeaderMap){
     }
 }
 async fn stream_preflight(State(engine):State<Arc<Engine>>,Path((token,id,file)):Path<(String,usize,usize)>,headers:HeaderMap)->Response{
-    if token!=engine.token||engine.active.lock().ok().and_then(|active|*active)!=Some((id,file)){return StatusCode::NOT_FOUND.into_response();}
+    if token!=engine.token||engine.active.lock().ok().and_then(|active|active.as_ref().map(|active|(active.id,active.file)))!=Some((id,file)){return StatusCode::NOT_FOUND.into_response();}
     if !headers.get("origin").and_then(|v|v.to_str().ok()).is_some_and(subtitle_origin){return StatusCode::FORBIDDEN.into_response();}
     let mut response=StatusCode::NO_CONTENT.into_response();stream_cors(&mut response,&headers);
     response.headers_mut().insert("access-control-allow-methods","GET, HEAD, OPTIONS".parse().unwrap());
@@ -158,7 +199,7 @@ async fn stream_preflight(State(engine):State<Arc<Engine>>,Path((token,id,file))
     response.headers_mut().insert("access-control-allow-private-network","true".parse().unwrap());response
 }
 async fn stream_file(State(engine):State<Arc<Engine>>,Path((token,id,file)):Path<(String,usize,usize)>,headers:HeaderMap)->Response{
-    if token!=engine.token||engine.active.lock().ok().and_then(|active|*active)!=Some((id,file)){return StatusCode::NOT_FOUND.into_response();}
+    if token!=engine.token||engine.active.lock().ok().and_then(|active|active.as_ref().map(|active|(active.id,active.file)))!=Some((id,file)){return StatusCode::NOT_FOUND.into_response();}
     if headers.get("origin").is_some_and(|v|!v.to_str().ok().is_some_and(subtitle_origin)){return StatusCode::FORBIDDEN.into_response();}
     let Ok(mut stream)=engine.api.api_stream(id.into(),file).await else{return StatusCode::NOT_FOUND.into_response();};
     let length=stream.len();let Ok((start,end,partial))=byte_range(headers.get("range").and_then(|v|v.to_str().ok()),length)else{return (StatusCode::RANGE_NOT_SATISFIABLE,[("Content-Range",format!("bytes */{length}"))]).into_response();};
@@ -173,6 +214,77 @@ async fn stream_file(State(engine):State<Arc<Engine>>,Path((token,id,file)):Path
 mod tests{
     use super::*;
     static TRANSFER_TEST_LOCK:std::sync::Mutex<()>=std::sync::Mutex::new(());
+    #[test]
+    fn slow_metadata_is_cancellable_without_locking_playback_or_cache_cleanup() {
+        let _serial = TRANSFER_TEST_LOCK.lock().unwrap();
+        tauri::async_runtime::block_on(async {
+            let (started, mut received) = tokio::sync::mpsc::unbounded_channel();
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let app = Router::new().route("/slow.torrent", get(move || {
+                let started = started.clone();
+                async move {
+                    started.send(()).unwrap();
+                    std::future::pending::<String>().await
+                }
+            }));
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let request_id = uuid::Uuid::new_v4().to_string();
+            let pending_id = request_id.clone();
+            let pending = tokio::spawn(async move {
+                prepare_torrent(format!("http://{address}/slow.torrent"), Some(pending_id)).await
+            });
+            tokio::time::timeout(std::time::Duration::from_secs(3), received.recv()).await.unwrap().unwrap();
+            let engine = engine().await.unwrap();
+            assert!(engine.operations.try_lock().is_ok(), "network wait must not hold mutation lock");
+            assert_eq!(engine.preparing.load(std::sync::atomic::Ordering::SeqCst), 1);
+            assert!(clear_torrent_cache().await.unwrap_err().contains("preparação"),
+                "cache cleanup must refuse while a preparation lease is active");
+            crate::playback_requests::cancel_playback_request(request_id).unwrap();
+            let result = tokio::time::timeout(std::time::Duration::from_secs(2), pending).await.unwrap().unwrap();
+            assert!(matches!(result, Err(ref error) if error == crate::playback_requests::CANCELLED));
+            assert_eq!(engine.preparing.load(std::sync::atomic::Ordering::SeqCst), 0);
+            assert!(engine.operations.try_lock().is_ok());
+            server.abort();
+        });
+    }
+    #[test]
+    fn stale_owner_cannot_stop_a_new_request_reusing_the_same_infohash() {
+        let _serial = TRANSFER_TEST_LOCK.lock().unwrap();
+        tauri::async_runtime::block_on(async {
+            let engine = engine().await.unwrap();
+            let folder = std::env::temp_dir().join(format!("anibr-owner-test-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&folder).unwrap();
+            let path = folder.join("owner-fixture.mp4");
+            let data = uuid::Uuid::new_v4().as_bytes().repeat(256);
+            std::fs::write(&path, &data).unwrap();
+            let meta = librqbit::create_torrent(&path, Default::default(), &librqbit::spawn_utils::BlockingSpawner::new(1)).await.unwrap();
+            let options = || Some(AddTorrentOptions {
+                paused: true, overwrite: true, output_folder: Some(folder.to_string_lossy().into_owned()),
+                disable_trackers: true, ..Default::default()
+            });
+            let first = engine.api.api_add_torrent(AddTorrent::from_bytes(meta.as_bytes().unwrap()), options()).await.unwrap();
+            let id = first.id.unwrap();
+            engine.api.mgr_handle(id.into()).unwrap().wait_until_initialized().await.unwrap();
+            let old_owner = uuid::Uuid::new_v4().to_string();
+            start_torrent(id, 0, Some(old_owner.clone())).await.unwrap();
+            let second = engine.api.api_add_torrent(AddTorrent::from_bytes(meta.as_bytes().unwrap()), options()).await.unwrap();
+            assert_eq!(second.id, Some(id), "librqbit must reuse an already-managed infohash");
+            let new_owner = uuid::Uuid::new_v4().to_string();
+            let playback = start_torrent(id, 0, Some(new_owner.clone())).await.unwrap();
+            crate::playback_requests::cancel_playback_request(old_owner.clone()).unwrap();
+            stop_torrent(id, Some(old_owner)).await.unwrap();
+            assert_eq!(engine.active.lock().unwrap().as_ref().unwrap().request_id.as_deref(), Some(new_owner.as_str()));
+            let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(3)).build().unwrap();
+            let response = client.get(&playback.url).header("Range", "bytes=0-15").send().await.unwrap();
+            assert_eq!(response.status().as_u16(), 206);
+            assert_eq!(response.bytes().await.unwrap().as_ref(), &data[..16]);
+            stop_torrent(id, Some(new_owner)).await.unwrap();
+            assert_eq!(client.get(playback.url).send().await.unwrap().status().as_u16(), 404);
+            engine.api.api_torrent_action_forget(id.into()).await.unwrap();
+            std::fs::remove_dir_all(folder).unwrap();
+        });
+    }
     #[test]fn quota_counts_existing_cache_without_double_counting_the_selected_file(){assert!(!cache_would_exceed(10,6,6,10));assert!(cache_would_exceed(10,6,9,10));assert!(cache_would_exceed(u64::MAX,0,100,16));}
     #[test]fn cache_cleanup_only_removes_managed_folders(){
         let root=std::env::temp_dir().join(format!("anibr-cache-test-{}",uuid::Uuid::new_v4()));let owned=root.join(uuid::Uuid::new_v4().simple().to_string());let unmanaged=root.join("user-notes");std::fs::create_dir_all(&owned).unwrap();std::fs::create_dir_all(&unmanaged).unwrap();std::fs::write(owned.join("episode.mp4"),[1u8;32]).unwrap();std::fs::write(unmanaged.join("keep.txt"),[2u8;5]).unwrap();assert_eq!(folder_bytes(&root).unwrap(),37);assert_eq!(clear_owned_folders(&root).unwrap(),32);assert!(unmanaged.join("keep.txt").exists());assert_eq!(folder_bytes(&root).unwrap(),5);std::fs::remove_dir_all(root).unwrap();
@@ -183,7 +295,7 @@ mod tests{
             let folder=std::env::temp_dir().join(format!("anibr-metadata-test-{}",uuid::Uuid::new_v4()));std::fs::create_dir_all(&folder).unwrap();let path=folder.join("metadata-only.mp4");std::fs::write(&path,[7u8;64]).unwrap();
             let torrent=librqbit::create_torrent(&path,Default::default(),&librqbit::spawn_utils::BlockingSpawner::new(1)).await.unwrap();let bytes=torrent.as_bytes().unwrap();
             let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();let address=listener.local_addr().unwrap();let app=Router::new().route("/fixture.torrent",get(move||{let bytes=bytes.clone();async move{bytes}}));let server=tokio::spawn(async move{axum::serve(listener,app).await.unwrap()});
-            let prepared=prepare_torrent(format!("http://{address}/fixture.torrent")).await.unwrap();let engine=engine().await.unwrap();let details=engine.api.api_torrent_details(prepared.id.into()).unwrap();assert!(details.files.unwrap().iter().all(|file|!file.included));assert_eq!(engine.api.api_stats_v1(prepared.id.into()).unwrap().progress_bytes,0);
+            let prepared=prepare_torrent(format!("http://{address}/fixture.torrent"),None).await.unwrap();let engine=engine().await.unwrap();let details=engine.api.api_torrent_details(prepared.id.into()).unwrap();assert!(details.files.unwrap().iter().all(|file|!file.included));assert_eq!(engine.api.api_stats_v1(prepared.id.into()).unwrap().progress_bytes,0);
             engine.api.api_torrent_action_forget(prepared.id.into()).await.unwrap();server.abort();std::fs::remove_dir_all(folder).unwrap();
         });
     }
@@ -199,7 +311,7 @@ mod tests{
             let meta=librqbit::create_torrent(&path,Default::default(),&librqbit::spawn_utils::BlockingSpawner::new(1)).await.unwrap();
             let added=engine.api.api_add_torrent(AddTorrent::from_bytes(meta.as_bytes().unwrap()),Some(AddTorrentOptions{paused:true,overwrite:true,output_folder:Some(folder.to_string_lossy().into_owned()),disable_trackers:true,..Default::default()})).await.unwrap();
             let id=added.id.unwrap();engine.api.mgr_handle(id.into()).unwrap().wait_until_initialized().await.unwrap();
-            let playback=start_torrent(id,0).await.unwrap();
+            let playback=start_torrent(id,0,None).await.unwrap();
             let client=reqwest::Client::builder().timeout(std::time::Duration::from_secs(10)).build().unwrap();
             let response=client.get(&playback.url).header("Range","bytes=17-42").send().await.unwrap();assert_eq!(response.status().as_u16(),206);assert_eq!(response.bytes().await.unwrap().as_ref(),&data[17..43]);
             let response=client.get(&playback.url).header("Origin","http://tauri.localhost").header("Range","bytes=0-5").send().await.unwrap();assert_eq!(response.headers()["access-control-allow-origin"],"http://tauri.localhost");assert_eq!(response.bytes().await.unwrap().as_ref(),&data[..6]);
@@ -207,7 +319,7 @@ mod tests{
             let response=client.request(reqwest::Method::OPTIONS,&playback.url).header("Origin","http://tauri.localhost").header("Access-Control-Request-Headers","range").send().await.unwrap();assert_eq!(response.status().as_u16(),204);assert_eq!(response.headers()["access-control-allow-headers"],"Range");
             let response=client.get(&playback.url).header("Range","bytes=-10").send().await.unwrap();assert_eq!(response.bytes().await.unwrap().as_ref(),&data[data.len()-10..]);
             let forbidden=playback.url.replace(&engine.token,"wrong-token");assert_eq!(client.get(forbidden).send().await.unwrap().status().as_u16(),404);
-            stop_torrent(id).await.unwrap();assert_eq!(client.get(playback.url).send().await.unwrap().status().as_u16(),404);
+            stop_torrent(id,None).await.unwrap();assert_eq!(client.get(playback.url).send().await.unwrap().status().as_u16(),404);
             // Exercise actual BitTorrent piece transfer with an isolated local peer.
             use tokio::io::AsyncWriteExt;
             let peer_listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();let peer_address=peer_listener.local_addr().unwrap();
@@ -229,9 +341,9 @@ mod tests{
             let meta=librqbit::create_torrent(&source,Default::default(),&librqbit::spawn_utils::BlockingSpawner::new(1)).await.unwrap();
             let destination=folder.join("peer-download");std::fs::create_dir_all(&destination).unwrap();
             let added=engine.api.api_add_torrent(AddTorrent::from_bytes(meta.as_bytes().unwrap()),Some(AddTorrentOptions{paused:true,only_files:Some(vec![]),output_folder:Some(destination.to_string_lossy().into_owned()),disable_trackers:true,initial_peers:Some(vec![peer_address]),..Default::default()})).await.unwrap();let id=added.id.unwrap();
-            engine.api.mgr_handle(id.into()).unwrap().wait_until_initialized().await.unwrap();let playback=start_torrent(id,0).await.unwrap();
+            engine.api.mgr_handle(id.into()).unwrap().wait_until_initialized().await.unwrap();let playback=start_torrent(id,0,None).await.unwrap();
             let response=client.get(&playback.url).header("Range","bytes=17-42").send().await.unwrap();assert_eq!(response.bytes().await.unwrap().as_ref(),&data[17..43]);
-            let stats=engine.api.api_stats_v1(id.into()).unwrap();assert!(stats.progress_bytes>0);assert_eq!(stats.uploaded_bytes,0);stop_torrent(id).await.unwrap();peer.abort();
+            let stats=engine.api.api_stats_v1(id.into()).unwrap();assert!(stats.progress_bytes>0);assert_eq!(stats.uploaded_bytes,0);stop_torrent(id,None).await.unwrap();peer.abort();
         });
     }
 }

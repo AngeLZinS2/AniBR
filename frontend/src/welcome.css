@@ -114,3 +114,11 @@
 
 
 .welcome-reduced-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.1;pointer-events:none}.welcome-motion-choice{margin-top:22px}.welcome-motion-choice p{font-size:12px;color:#a79bb8}.welcome-motion-choice button{padding:9px 16px;border:1px solid #b78bff55;border-radius:99px;background:#8955ff15;color:#d9c1ff;font-size:12px}
+
+/* The first visit can end immediately; profile setup remains a secondary action. */
+.welcome-choice-actions{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:30px;flex-wrap:wrap}
+.welcome-choice-actions .welcome-explore{width:230px;min-height:52px;animation:none}
+.welcome-choice-actions .welcome-begin{margin:0;animation:none}
+.welcome-intro .welcome-direct-note{font-size:12px!important;color:#c5b8d6!important;animation:none!important;margin-top:18px}
+.welcome[data-motion="reduced"] .welcome-choice-actions .welcome-explore{box-shadow:none}
+@media(max-width:520px){.welcome-choice-actions{flex-direction:column;gap:12px}.welcome-choice-actions .welcome-explore{width:min(100%,300px)}.welcome-header{gap:12px}.welcome-skip-intro{padding:10px 14px}}

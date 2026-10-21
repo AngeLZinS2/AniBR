@@ -2,7 +2,11 @@ mod config;
 mod database;
 mod episode_ids;
 mod models;
+mod movie_ids;
+#[cfg(test)]
+mod movie_flow_tests;
 mod player;
+mod playback_requests;
 mod provider;
 mod stream_identity;
 mod torrent;
@@ -73,52 +77,138 @@ async fn get_episodes(
     anime_id: String,
     season: i64,
     provider: String,
+    request_id: Option<String>,
 ) -> Result<Vec<Episode>, String> {
-    provider::episodes(&anime_id, season, &provider).await
+    playback_requests::request(request_id.as_deref())?.run(provider::episodes(&anime_id, season, &provider)).await?
 }
 #[tauri::command]
 async fn get_streams(
+    anime_id: String, episode_id: String, season: i64, episode_number: f64,
+    language: String, provider: String, s: State<'_, AppState>,
+) -> Result<StreamResolution, String> {
+    resolve_streams(anime_id, episode_id, season, episode_number, language, provider, None, None, s).await
+}
+#[tauri::command]
+async fn resolve_playback(
+    anime_id: String, episode_id: String, season: i64, episode_number: f64,
+    language: String, provider: String, request_id: String,
+    on_progress: tauri::ipc::Channel<StreamProgress>, s: State<'_, AppState>,
+) -> Result<StreamResolution, String> {
+    resolve_streams(anime_id, episode_id, season, episode_number, language, provider, Some(request_id), Some(on_progress), s).await
+}
+async fn resolve_streams(
     anime_id: String,
     episode_id: String,
     season: i64,
     episode_number: f64,
     language: String,
     provider: String,
+    request_id: Option<String>,
+    on_progress: Option<tauri::ipc::Channel<StreamProgress>>,
     s: State<'_, AppState>,
 ) -> Result<StreamResolution, String> {
-    episode_ids::validate_requested_episode(&episode_id,season,episode_number)?;
-    provider::validate_episode_identity(&anime_id,&episode_id).await?;
-    let identity=provider::stream_season_identity(&anime_id).await?;
-    let kind = provider.rsplit_once('|').map(|(_, kind)| kind).unwrap_or("anime");
+    let request = playback_requests::request(request_id.as_deref())?;
+    request.check()?;
+    let kind = provider.rsplit_once('|').map(|(_, kind)| kind).unwrap_or("anime").to_string();
     let mut addons = s.config.read().map_err(|_| "config lock poisoned".to_string())?.addons.clone();
-    if let Some(spec)=provider.strip_prefix("addon:"){let base=spec.rsplit_once('|').map(|(base,_)|base).unwrap_or(spec);if !addons.iter().any(|item|item==base){addons.push(base.into());}}
+    if let Some(spec) = provider.strip_prefix("addon:") {
+        let base = spec.rsplit_once('|').map(|(base, _)| base).unwrap_or(spec);
+        if !addons.iter().any(|item| item == base) { addons.push(base.into()); }
+    }
     addons.sort_by_key(|url| if url.contains("animesub.duckdns.org") { 0 } else { 1 });
-    addons.dedup();
-    let mapped_episode=Ok(provider::verified_episode_mapping(&episode_id,season,episode_number).await?);
-    let mut resolution=StreamResolution{streams:Vec::new(),sources:Vec::new()};
-    if !provider.starts_with("addon:") {
-        if let Ok(streams)=provider::streams(&episode_id,&language,&provider).await {resolution.streams.extend(streams);}
-    }
-    for batch in addons.chunks(4) {
-        let tasks=batch.iter().map(|base|{
-            let base=base.clone();let preferred=kind.to_string();let episode=episode_id.clone();let identity=identity.clone();let mapped_episode=mapped_episode.clone();
-            tauri::async_runtime::spawn(async move {
-                let host=reqwest::Url::parse(&base).ok().and_then(|url|url.host_str().map(str::to_string)).unwrap_or("Fonte externa".into());
-                match provider::resolve_addon_episode(&base,&preferred,&episode,&mapped_episode,identity.as_ref(),season,episode_number).await {
-                    Ok((streams,rejected))=>{let torrents=streams.iter().filter(|s|s.format=="Torrent").count();let mut status=if streams.is_empty(){"Respondeu sem opções compatíveis para este episódio".into()}else{format!("{} vídeos diretos · {} torrents",streams.len()-torrents,torrents)};let pending=streams.iter().filter(|stream|stream.requires_file_selection).count();if pending>0{status.push_str(&format!(" · {pending} pacotes aguardam identificação automática do episódio"));}if rejected>0{status.push_str(&format!(" · {rejected} opções incompatíveis ou sem identificação suficiente descartadas"));}(streams,SourceDiagnostic{source:host,status})},
-                    Err(error)=>{let status=if error.contains("aviso de bloqueio"){"Bloqueada por limite de requisições; vídeo de aviso descartado".into()}else{error};(Vec::new(),SourceDiagnostic{source:host,status})}
+    let mut seen = std::collections::HashSet::new();
+    addons.retain(|base| seen.insert(base.clone()));
+    let mut queries = addons.into_iter().map(|base| (base, true)).collect::<Vec<_>>();
+    if !provider.starts_with("addon:") { queries.insert(0, (provider.clone(), false)); }
+    let total = queries.len();
+
+    // Keep every identity lookup cancellable and complete verification before a
+    // source can publish. Bare Kitsu movie IDs must not enter the series parser.
+    let (identity, movie, mapped_episode) = request.run(async {
+        let identity = provider::stream_season_identity(&anime_id).await?;
+        let is_movie = match identity.as_ref() {
+            Some(identity) => identity.is_movie,
+            None => provider::is_canonical_movie(&episode_id).await?,
+        };
+        let movie = if is_movie {
+            Some(provider::verified_movie_identity(&anime_id, &episode_id, season, episode_number).await?)
+        } else {
+            episode_ids::validate_requested_episode(&episode_id, season, episode_number)?;
+            provider::validate_episode_identity(&anime_id, &episode_id).await?;
+            None
+        };
+        let mapped = if movie.is_some() { None }
+            else { provider::verified_episode_mapping(&episode_id, season, episode_number).await? };
+        Ok::<_, String>((identity, movie, Ok::<_, String>(mapped)))
+    }).await??;
+
+    let mut resolution = StreamResolution {
+        streams: Vec::new(), sources: Vec::new(), is_movie: movie.is_some(),
+    };
+    let publish = |resolution: &StreamResolution, completed, finished| {
+        if let (Some(id), Some(channel)) = (&request_id, &on_progress) {
+            let _ = channel.send(StreamProgress {
+                request_id: id.clone(), streams: resolution.streams.clone(), sources: resolution.sources.clone(),
+                is_movie: resolution.is_movie, completed, total, finished,
+            });
+        }
+    };
+    // This first event already tells the frontend the content is a movie, even
+    // before any direct or torrent source returns a playable option.
+    publish(&resolution, 0, false);
+    playback_requests::run_bounded(queries, 4, &request, move |(base, addon)| {
+        let preferred = kind.clone();
+        let episode = episode_id.clone();
+        let language = language.clone();
+        let identity = identity.clone();
+        let movie = movie.clone();
+        let mapped_episode = mapped_episode.clone();
+        async move {
+            let host = if addon {
+                reqwest::Url::parse(&base).ok().and_then(|url| url.host_str().map(str::to_string)).unwrap_or("Fonte externa".into())
+            } else { base.clone() };
+            let result = if addon {
+                if let Some(movie) = movie.as_ref() {
+                    provider::resolve_addon_movie(&base, movie, identity.as_ref()).await
+                } else {
+                    provider::resolve_addon_episode(&base, &preferred, &episode, &mapped_episode, identity.as_ref(), season, episode_number).await
                 }
-            })
-        }).collect::<Vec<_>>();
-        for task in tasks {if let Ok((streams,diagnostic))=task.await {resolution.streams.extend(streams);resolution.sources.push(diagnostic);}}
-    }
-    deduplicate_streams(&mut resolution.streams);
+            } else { provider::streams(&episode, &language, &base).await.map(|streams| (streams, 0)) };
+            match result {
+                Ok((streams, rejected)) => {
+                    let torrents = streams.iter().filter(|s| s.format == "Torrent").count();
+                    let mut status = if streams.is_empty() { "Respondeu sem opções compatíveis para este episódio".into() }
+                        else { format!("{} vídeos diretos · {} torrents", streams.len() - torrents, torrents) };
+                    let pending = streams.iter().filter(|stream| stream.requires_file_selection).count();
+                    if pending > 0 { status.push_str(&format!(" · {pending} pacotes aguardam identificação automática do episódio")); }
+                    if rejected > 0 { status.push_str(&format!(" · {rejected} opções incompatíveis ou sem identificação suficiente descartadas")); }
+                    (streams, SourceDiagnostic { source: host, status })
+                }
+                Err(error) => {
+                    let status = if error.contains("aviso de bloqueio") { "Bloqueada por limite de requisições; vídeo de aviso descartado".into() } else { error };
+                    (Vec::new(), SourceDiagnostic { source: host, status })
+                }
+            }
+        }
+    }, |(streams, diagnostic), completed, _| {
+        resolution.streams.extend(streams);
+        resolution.sources.push(diagnostic);
+        deduplicate_streams(&mut resolution.streams);
+        publish(&resolution, completed, false);
+    }).await?;
+    request.check()?;
+    publish(&resolution, total, true);
     Ok(resolution)
 }
-#[derive(serde::Serialize)]
-struct SourceDiagnostic { source:String,status:String }
-#[derive(serde::Serialize)]
-struct StreamResolution { streams:Vec<StreamSource>,sources:Vec<SourceDiagnostic> }
+#[derive(Clone, serde::Serialize)]
+struct SourceDiagnostic { source: String, status: String }
+#[derive(Clone, serde::Serialize)]
+struct StreamResolution { streams: Vec<StreamSource>, sources: Vec<SourceDiagnostic>, is_movie: bool }
+#[derive(Clone, serde::Serialize)]
+struct StreamProgress {
+    request_id: String, streams: Vec<StreamSource>, sources: Vec<SourceDiagnostic>,
+    is_movie: bool, completed: usize, total: usize, finished: bool,
+}
 fn deduplicate_streams(streams:&mut Vec<StreamSource>){
     let mut seen=std::collections::HashSet::new();
     streams.retain(|stream|seen.insert((stream.source.clone(),stream.url.clone(),stream.language.clone(),stream.quality.clone(),stream.torrent_file_index)));
@@ -126,6 +216,20 @@ fn deduplicate_streams(streams:&mut Vec<StreamSource>){
 #[cfg(test)]
 mod source_tests {
     use super::*;
+    #[test]
+    fn progressive_content_type_is_available_before_any_source_arrives() {
+        for is_movie in [true, false] {
+            let progress = StreamProgress {
+                request_id: "movie-contract-fixture".into(), streams: Vec::new(), sources: Vec::new(),
+                is_movie, completed: 0, total: 2, finished: false,
+            };
+            let value = serde_json::to_value(progress).unwrap();
+            assert_eq!(value["is_movie"], is_movie);
+            assert_eq!(value["streams"], serde_json::json!([]));
+            assert_eq!(value["completed"], 0);
+            assert_eq!(value["finished"], false);
+        }
+    }
     #[test]
     fn addon_summary_includes_resource_specific_identifiers(){let summary=addon_summary(&serde_json::json!({"name":"Fixture","types":["anime"],"resources":["catalog",{"name":"stream","types":["series"],"idPrefixes":["kitsu:","tt"]}]}));assert_eq!(summary["prefixes"],serde_json::json!(["kitsu:","tt"]));assert_eq!(summary["types"],serde_json::json!(["anime","series"]));assert_eq!(summary["resources"],serde_json::json!(["catalog","stream"]));}
     #[test]
@@ -286,6 +390,8 @@ pub fn run() {
             get_seasons,
             get_episodes,
             get_streams,
+            resolve_playback,
+            playback_requests::cancel_playback_request,
             probe_streams,
             torrent::prepare_torrent,
             torrent::start_torrent,
