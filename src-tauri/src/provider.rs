@@ -648,7 +648,7 @@ pub async fn episodes(anime_id: &str, season: i64, provider: &str) -> Result<Vec
         if !is_movie&&canonical_id.starts_with("kitsu:")&&videos.iter().any(|video|video.get("id").and_then(Value::as_str).map(|id|!id.starts_with(&format!("{canonical_id}:"))).unwrap_or(true)) {
             return Err("A fonte retornou episódios de outro identificador de anime".into());
         }
-        let mut out=videos.into_iter().filter_map(|v|{let n=v.get("episode").and_then(Value::as_f64)?;let s=v.get("season").and_then(Value::as_i64).unwrap_or(1);if s!=season{return None}Some(Episode{id:v.get("id").and_then(Value::as_str).unwrap_or_default().into(),anime_id:anime_id.into(),season_id:format!("{anime_id}:{s}"),season:s,number:n,is_movie,title:v.get("title").and_then(Value::as_str).unwrap_or("Episódio").into(),duration:0,air_date:v.get("released").and_then(Value::as_str).unwrap_or_default().into(),thumbnail:v.get("thumbnail").and_then(Value::as_str).unwrap_or_default().into()})}).collect::<Vec<_>>();out.sort_by(|a,b|a.number.total_cmp(&b.number));return Ok(out)
+        let mut out=videos.into_iter().filter_map(|v|{let n=v.get("episode").and_then(Value::as_f64)?;let s=v.get("season").and_then(Value::as_i64).unwrap_or(1);if s!=season{return None}Some(Episode{id:v.get("id").and_then(Value::as_str).unwrap_or_default().into(),anime_id:anime_id.into(),season_id:format!("{anime_id}:{s}"),season:s,number:n,is_movie,title:v.get("title").and_then(Value::as_str).unwrap_or("Episódio").into(),duration:if is_movie{v.get("duration").and_then(Value::as_i64).unwrap_or(0)}else{0},air_date:v.get("released").and_then(Value::as_str).unwrap_or_default().into(),thumbnail:v.get("thumbnail").and_then(Value::as_str).unwrap_or_default().into()})}).collect::<Vec<_>>();out.sort_by(|a,b|a.number.total_cmp(&b.number));return Ok(out)
     }
     let url = if provider == "goyabu" {
         format!("https://goyabu.to/anime/{anime_id}")
@@ -773,8 +773,38 @@ pub async fn source_movie_query(base:&str,movie:&crate::movie_ids::MovieIdentity
 pub async fn resolve_addon_movie(base:&str,movie:&crate::movie_ids::MovieIdentity,identity:Option<&crate::stream_identity::SeasonIdentity>)->Result<(Vec<StreamSource>,usize),String>{
     let (id,kind)=source_movie_query(base,movie).await?;
     let mut options=streams(&id,"",&format!("addon:{base}|{kind}")).await?;
-    let rejected=crate::stream_identity::filter_movie_streams(&mut options,identity);
+    let mut rejected=crate::stream_identity::filter_movie_streams(&mut options,identity);
+    if let Some(expected) = movie.duration_seconds {
+        let before = options.len();
+        options = filter_movie_media(options, expected).await;
+        rejected += before - options.len();
+    }
     Ok((options,rejected))
+}
+
+/// A correct label cannot override contradictory media. Probe each direct
+/// independently, with bounded concurrency, and preserve the addon order. This
+/// is a veto of gross runtime mismatches, not a claim of audiovisual identity.
+async fn filter_movie_media(options: Vec<StreamSource>, expected: u64) -> Vec<StreamSource> {
+    let count = options.len();
+    let mut pending = options.into_iter().enumerate();
+    let mut jobs = tokio::task::JoinSet::new();
+    let mut accepted = Vec::with_capacity(count);
+    loop {
+        while jobs.len() < 3 {
+            let Some((index, source)) = pending.next() else { break; };
+            jobs.spawn(async move {
+                let duration = if source.format == "Torrent" { None }
+                    else { crate::media_duration::probe(&source).await };
+                let keep = duration.map(|actual| !crate::media_duration::contradicts(expected, actual)).unwrap_or(true);
+                (index, source, keep)
+            });
+        }
+        let Some(result) = jobs.join_next().await else { break; };
+        if let Ok((index, source, true)) = result { accepted.push((index, source)); }
+    }
+    accepted.sort_by_key(|(index, _)| *index);
+    accepted.into_iter().map(|(_, source)| source).collect()
 }
 
 pub struct SourceEpisodeQuery {

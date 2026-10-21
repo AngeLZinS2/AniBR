@@ -14,6 +14,7 @@ import {bindCatalogFilters} from './catalog-ui';
 import {historyBucket,rememberSearch,routeHash,parseRoute} from './experience';
 import {serverKey} from './playback';
 import {playerControls} from './player-controls';
+import {movieDurationGuard} from './media-duration';
 import {embeddedSubtitles} from './embedded-subtitles';
 import {subtitleLabel} from './subtitle-types';
 import {resolveTorrentEpisode,resolveTorrentMovie,rankedSourceIndices,streamDisplayTitle,nextReadySourceIndex,torrentPackageConflicts} from './torrent-selection';
@@ -256,7 +257,7 @@ async function continuePlayback(anime:Anime){
   const saved=anime.resume;if(!saved)return;selected=anime;
   try{
     if(!anime.format){const metadata=await api.metadata(anime).catch(()=>anime);anime.format=metadata.format;if(metadata.subtitle)anime.subtitle=metadata.subtitle}
-    if(saved.episode_id)currentEpisodes=[{id:saved.episode_id,anime_id:anime.id,season:saved.season,number:saved.episode,title:saved.episode_title,duration:saved.duration||0,thumbnail:anime.bannerUrl||anime.coverUrl||'',is_movie:isMovie(anime)}];
+    if(saved.episode_id)currentEpisodes=[{id:saved.episode_id,anime_id:anime.id,season:saved.season,number:saved.episode,title:saved.episode_title,duration:0,thumbnail:anime.bannerUrl||anime.coverUrl||'',is_movie:isMovie(anime)}];
     else {showToast('Localizando o episódio salvo…');currentEpisodes=await api.episodes(anime,saved.season)}
     await openPlayer(saved.episode,saved.season);
   }catch(error){showToast(error instanceof Error?error.message:'Não foi possível retomar o episódio.')}
@@ -301,14 +302,14 @@ async function openPlayer(episodeNumber:number,season?:number){
       report=await Promise.race([first,discovery]);
       discovery.catch(()=>{});
     }
-    if(report.is_movie){episode={...episode,is_movie:true};anime.format='MOVIE'}
+    if(report.is_movie||isMovie(anime,episode)){episode={...episode,is_movie:true,duration:report.expected_duration??0};anime.format='MOVIE'}
     streams=[...report.streams];sourceDiagnostics=report.sources;progress=saved;
   }catch(error){void api.cancelPlaybackRequest(discoveryId).catch(()=>{});releaseWaiting();waiting.remove();if(request===playerRequest){const message=(error instanceof Error?error.message:typeof error==='string'?error:'Não foi possível encontrar vídeo para este conteúdo.').replace(/https?:\/\/\S+/g,'[fonte]');showPlaybackResolutionError(message,()=>openPlayer(episodeNumber,season),()=>{setSettingsCategory('sources');navigate('settings')})}return}
   releaseWaiting();waiting.remove();if(request!==playerRequest||selected.id!==anime.id||selected.provider!==anime.provider)return;
   const preference=normalizeQuality(settings.quality),language=settings.language.toLowerCase()==='dublado'?'dublado':'legendado';
   const diagnosticMarkup=`<details class="source-diagnostics"><summary>${sourceDiagnostics.length} fontes consultadas</summary>${sourceDiagnostics.map(item=>`<p><b>${esc(item.source)}</b><span>${esc(item.status)}</span></p>`).join('')}</details>`;
   if(!streams.length){void api.cancelPlaybackRequest(discoveryId).catch(()=>{});showSourceRequired(episode.number,episode.season);const section=document.querySelector('.source-required section');if(section){section.querySelector('h2')!.textContent='Nenhuma fonte retornou vídeo ou torrent compatível';section.querySelector('p')!.textContent=isMovie(anime,episode)?'Veja abaixo o resultado das fontes. Vídeos de aviso e opções identificadas como outra obra foram descartados.':'Veja abaixo o resultado das fontes. Vídeos de aviso e opções identificadas como outra temporada foram descartados.';section.insertAdjacentHTML('beforeend',diagnosticMarkup)}return}
-  const movie=isMovie(anime,episode);
+  const movie=isMovie(anime,episode),durationGuard=movieDurationGuard(movie?episode.duration:0);
   let previous=movie?undefined:currentEpisodes.filter(e=>e.number<episode.number).at(-1),next=movie?undefined:currentEpisodes.find(e=>e.number>episode.number);
   const serverMarkup=()=>groupServers(streams).map(group=>`<h4 class="server-group-heading" data-source-kind="${group.kind}">${esc(group.label)}<span>${group.items.length}</span></h4>${group.items.map(({source,index:i})=>`<button class="${i===0?'active':''}" data-stream="${i}" data-source-kind="${group.kind}"><span><strong class="server-title" title="${esc(streamDisplayTitle(source,anime.title))}">▷ ${esc(streamDisplayTitle(source,anime.title))}</strong><small class="source-identity">${esc(qualityLabel(resolutionFromLabel(source.quality)))} · ${esc(source.format)}${source.seeders!=null?` · ${source.seeders} seeds`:""} · ${esc(source.source)}</small></span><em>${esc(source.language||'Idioma não informado')}</em></button>`).join('')}`).join('');
   const serverButtons=serverMarkup();
@@ -318,8 +319,8 @@ async function openPlayer(episodeNumber:number,season?:number){
   loading.setAttribute('role','status');loading.setAttribute('aria-live','polite');status.setAttribute('role','status');
   const recovery=document.createElement('div');recovery.className='playback-actions';recovery.hidden=true;recovery.innerHTML='<button class="purple-button" data-recovery-play>Reproduzir</button><button class="outline-button" data-recovery-next>Tentar outra fonte</button><button class="text-button" data-recovery-refresh>Atualizar fontes</button>';loading.append(recovery);
   let lastPlaybackTime=0,attemptId:string|undefined,torrentOwner:string|undefined,started=false,autoplayBlocked=false,lastMotion=performance.now(),attemptStarted=performance.now(),waitingForMore=false;
-  let prefetchId:string|undefined,prefetchStarted=false;const resolvedTitles=new Map<number,string>();
-  const tryPlay=()=>{const version=streamVersion;video.play().catch(error=>{if(closing||version!==streamVersion||error?.name==='AbortError')return;if(error?.name==='NotAllowedError'){autoplayBlocked=true;recovery.hidden=false;loading.style.display='grid';loading.querySelector('span')!.textContent='Tudo pronto. Clique em Reproduzir para começar.'}else advanceSource()})};
+  let prefetchId:string|undefined,prefetchStarted=false,sourceFailureMessage:string|undefined;const resolvedTitles=new Map<number,string>();
+  const tryPlay=()=>{if(closing||video.dataset.sourceVersion!==String(streamVersion)||!durationGuard.canPlay)return;const version=streamVersion;video.play().catch(error=>{if(closing||version!==streamVersion||error?.name==='AbortError')return;if(error?.name==='NotAllowedError'){autoplayBlocked=true;recovery.hidden=false;loading.style.display='grid';loading.querySelector('span')!.textContent='Tudo pronto. Clique em Reproduzir para começar.'}else advanceSource()})};
   const stage=overlay.querySelector<HTMLElement>('.video-stage')!;
   const fullscreenButton=document.createElement('button');fullscreenButton.className='player-fullscreen';fullscreenButton.type='button';fullscreenButton.setAttribute('aria-label','Entrar em tela cheia');fullscreenButton.title='Tela cheia (F)';fullscreenButton.innerHTML='<span aria-hidden="true">⛶</span> Tela cheia';
   overlay.querySelector('.player-shell > header')!.appendChild(fullscreenButton);
@@ -360,7 +361,7 @@ async function openPlayer(episodeNumber:number,season?:number){
   const resumeKey=preparedKey(anime,episode,language);let resumeAt=pendingResume.get(resumeKey)??(progress&&!progress.completed?progress.timestamp:0);pendingResume.delete(resumeKey);
   const actualQuality=()=>{const w=video.videoWidth,h=video.videoHeight;if(w>=3840&&h>0&&h<2160)return `4K (${w}×${h})`;return qualityLabel(h||resolutionFromLabel(streams[activeStream].quality))};
   const updateStatus=()=>{status.textContent=`Servidor ${activeStream+1} · ${actualQuality()} · ${streams[activeStream].language||'Idioma não informado'}`};
-  const save=async(completed=false,force=false)=>{if(!ready||!Number.isFinite(video.currentTime)||video.currentTime<0)return;const second=Math.floor(video.currentTime);if(!force&&!completed&&Math.abs(second-lastSaved)<5)return;lastSaved=second;const entry:ProgressEntry={anime_id:anime.id,anime_title:anime.title,provider:anime.provider||'multi',season:episode.season,episode:episode.number,episode_title:episode.title||`Episódio ${episode.number}`,language:streams[activeStream].language||'Idioma não informado',quality:actualQuality(),timestamp:second,completed,duration:Number.isFinite(video.duration)?Math.floor(video.duration):0,episode_id:episode.id,stream_key:streamKey(activeStream),cover_url:anime.coverUrl||'',banner_url:anime.bannerUrl||''};saveQueue=saveQueue.catch(()=>{}).then(()=>api.saveProgress(entry));try{await saveQueue}catch(error){lastSaved=-1;throw error}};
+  const save=async(completed=false,force=false)=>{if(!ready||!durationGuard.canPlay||!Number.isFinite(video.currentTime)||video.currentTime<0)return;const second=Math.floor(video.currentTime);if(!force&&!completed&&Math.abs(second-lastSaved)<5)return;lastSaved=second;const entry:ProgressEntry={anime_id:anime.id,anime_title:anime.title,provider:anime.provider||'multi',season:episode.season,episode:episode.number,episode_title:episode.title||`Episódio ${episode.number}`,language:streams[activeStream].language||'Idioma não informado',quality:actualQuality(),timestamp:second,completed,duration:Number.isFinite(video.duration)?Math.floor(video.duration):0,episode_id:episode.id,stream_key:streamKey(activeStream),cover_url:anime.coverUrl||'',banner_url:anime.bannerUrl||''};saveQueue=saveQueue.catch(()=>{}).then(()=>api.saveProgress(entry));try{await saveQueue}catch(error){lastSaved=-1;throw error}};
   let releaseDialog=()=>{},disposeControls=()=>{};
   const close=async()=>{if(closing)return;closing=true;streamVersion++;clearInterval(watchdog);void api.cancelPlaybackRequest(discoveryId).catch(()=>{});if(attemptId)void api.cancelPlaybackRequest(attemptId).catch(()=>{});if(prefetchId)void api.cancelPlaybackRequest(prefetchId).catch(()=>{});disposeControls();if(document.fullscreenElement===stage)await document.exitFullscreen().catch(()=>{});await restoreNativeFullscreen();await save(false,true).catch(()=>showToast('Não foi possível salvar o progresso.'));ready=false;hls?.destroy();video.pause();video.removeAttribute('src');video.load();await stopTorrent();releaseDialog();overlay.remove();document.removeEventListener('keydown',playerKeys);document.removeEventListener('fullscreenchange',fullscreenChanged)};
   releaseDialog=activateDialog(overlay,`${anime.title} — ${episode.title}`,()=>{if(Date.now()-lastFullscreenExit>=300)close()});
@@ -371,13 +372,15 @@ async function openPlayer(episodeNumber:number,season?:number){
   const attachStream=async(index:number,attempts=new Set<number>(),automatic=true):Promise<void>=>{
     const stream=streams[index];
     attempts.add(index);activeAttempts=attempts;activeAutomatic=automatic;if(!stream)return;
+    if(ready){if(video.currentTime>0)lastPlaybackTime=video.currentTime;if(lastPlaybackTime>0)resumeAt=lastPlaybackTime;void save(false,true)}
+    ready=false;durationGuard.reset();sourceFailureMessage=undefined;video.pause();
     const version=++streamVersion;video.dataset.sourceVersion="";
     const previousAttempt=attemptId;attemptId=crypto.randomUUID();const sourceRequest=attemptId;if(previousAttempt)void api.cancelPlaybackRequest(previousAttempt).catch(()=>{});
-    started=false;autoplayBlocked=false;attemptStarted=lastMotion=performance.now();waitingForMore=false;recovery.hidden=true;
+    started=false;autoplayBlocked=false;attemptStarted=lastMotion=performance.now();waitingForMore=false;recovery.hidden=true;recovery.querySelector<HTMLButtonElement>('[data-recovery-play]')!.hidden=false;
     try{
       await stopTorrent();if(closing||version!==streamVersion)return;
       stage.querySelector('.torrent-picker')?.remove();
-      if(video.currentTime>0)lastPlaybackTime=video.currentTime;if(lastPlaybackTime>0)resumeAt=lastPlaybackTime;if(ready)void save(false,true);ready=false;activeStream=index;
+      activeStream=index;
       hls?.destroy();hls=null;video.pause();video.removeAttribute('src');video.load();
       refreshTracks();
       loading.style.display='grid';loading.classList.remove('error');loading.querySelector('span')!.textContent=movie?'Preparando filme':'Preparando episódio';
@@ -427,9 +430,10 @@ async function openPlayer(episodeNumber:number,season?:number){
     }catch(error){if(closing||version!==streamVersion)return;await stopTorrent();if(closing||version!==streamVersion)return;advanceSource()}
   };
   const showSourceFailure=(automatic:boolean)=>{
-    ready=false;if(video.currentTime>0)lastPlaybackTime=video.currentTime;if(lastPlaybackTime>0)resumeAt=lastPlaybackTime;recovery.hidden=false;video.dataset.sourceVersion='';video.pause();hls?.stopLoad();
-    loading.style.display='grid';loading.classList.add('error');status.textContent=automatic?'Não foi possível reproduzir':'Servidor escolhido indisponível';
-    loading.querySelector('span')!.textContent=automatic?'As fontes disponíveis não abriram este conteúdo. Tente novamente mais tarde.':'O servidor escolhido não abriu este conteúdo. Tente novamente ou escolha outro servidor no painel.';
+    if(ready&&video.currentTime>0)lastPlaybackTime=video.currentTime;if(lastPlaybackTime>0)resumeAt=lastPlaybackTime;ready=false;recovery.hidden=false;video.dataset.sourceVersion='';video.pause();hls?.stopLoad();
+    loading.style.display='grid';loading.classList.add('error');status.textContent=sourceFailureMessage?'Vídeo incompatível com o filme':automatic?'Não foi possível reproduzir':'Servidor escolhido indisponível';
+    recovery.querySelector<HTMLButtonElement>('[data-recovery-play]')!.hidden=!!sourceFailureMessage;
+    loading.querySelector('span')!.textContent=sourceFailureMessage||(automatic?'As fontes disponíveis não abriram este conteúdo. Tente novamente mais tarde.':'O servidor escolhido não abriu este conteúdo. Tente novamente ou escolha outro servidor no painel.');
   };
   const advanceSource=()=>{
     if(closing)return;
@@ -454,23 +458,37 @@ async function openPlayer(episodeNumber:number,season?:number){
   onMore=refreshSources;if(latestSnapshot)refreshSources(latestSnapshot);
   recovery.querySelector<HTMLButtonElement>('[data-recovery-play]')!.onclick=()=>{autoplayBlocked=false;tryPlay()};
   recovery.querySelector<HTMLButtonElement>('[data-recovery-next]')!.onclick=()=>{activeAutomatic=true;advanceSource()};
-  const watchdog=window.setInterval(()=>{if(closing||waitingForMore||autoplayBlocked)return;const now=performance.now(),torrent=streams[activeStream].format==='Torrent';if(!started&&now-attemptStarted>(torrent?90000:20000)){attemptStarted=now;advanceSource()}else if(started&&!video.paused&&!video.ended&&now-lastMotion>(torrent?45000:20000)){lastMotion=now;advanceSource()}},1000);
+  const watchdog=window.setInterval(()=>{if(closing||waitingForMore||autoplayBlocked||sourceFailureMessage)return;const now=performance.now(),torrent=streams[activeStream].format==='Torrent';if(!started&&now-attemptStarted>(torrent?90000:20000)){attemptStarted=now;advanceSource()}else if(started&&!video.paused&&!video.ended&&now-lastMotion>(torrent?45000:20000)){lastMotion=now;advanceSource()}},1000);
   const prefetchNext=()=>{if(prefetchStarted||!settings.auto_next||!next||!Number.isFinite(video.duration)||video.duration<120||video.duration-video.currentTime>30||document.hidden)return;prefetchStarted=true;prefetchId=crypto.randomUUID();const id=prefetchId,target={...next};void (async()=>{let resolved=target;if(target.id.startsWith('catalog:')){const list=await api.providerEpisodes(anime,target.season,id);const match=list.find(item=>item.anime_id===anime.id&&item.season===target.season&&item.number===target.number);if(!match)return;resolved=match}if(closing)return;const report=await api.resolvePlayback(anime,resolved,language,{requestId:id});if(closing||!report.streams.length)return;preparedPlayback.clear();preparedPlayback.set(preparedKey(anime,resolved,language),{episode:resolved,report,expires:Date.now()+45000})})().catch(()=>{})};
   qualitySelect.addEventListener('change',()=>{const value=qualitySelect.value;if(value.startsWith('source:'))attachStream(Number(value.slice(7)),new Set(),false);else if(hls)hls.currentLevel=value==='auto'?-1:Number(value.slice(6))});
   extra.querySelector<HTMLButtonElement>('.retry-stream')!.onclick=()=>attachStream(activeStream,new Set(),activeAutomatic);
   recovery.querySelector<HTMLButtonElement>('[data-recovery-refresh]')!.onclick=async()=>{if(closing)return;pendingResume.clear();pendingResume.set(resumeKey,lastPlaybackTime||video.currentTime||resumeAt);preparedPlayback.delete(resumeKey);await close();if(request!==playerRequest)return;api.clearCatalogCache();await openPlayer(episode.number,episode.season)};
-  video.addEventListener('loadedmetadata',()=>{if(video.dataset.sourceVersion!==String(streamVersion))return;if(resumeAt>0&&(!Number.isFinite(video.duration)||resumeAt<video.duration-15))video.currentTime=resumeAt;resumeAt=0;ready=true;lastMotion=performance.now();updateStatus();refreshTracks();if(settings.history)setListStatus(anime,'watching');tryPlay()});
+  const acceptMediaMetadata=(loadedMetadata=false)=>{
+    if(closing||video.dataset.sourceVersion!==String(streamVersion))return;
+    const comparison=durationGuard.observe(video.duration,loadedMetadata);
+    if(comparison==='mismatch'){
+      ready=false;started=false;video.dataset.sourceVersion='';video.pause();hls?.stopLoad();
+      sourceFailureMessage=`Esta fonte retornou um vídeo de ${Math.round(video.duration/60)} min, mas o filme selecionado dura cerca de ${Math.round(episode.duration/60)} min. Escolha outro servidor.`;
+      advanceSource();return;
+    }
+    if(!durationGuard.canPlay){ready=false;video.pause();loading.style.display='grid';loading.querySelector('span')!.textContent='Conferindo a duração do filme…';return}
+    if(ready||(!loadedMetadata&&!durationGuard.required))return;
+    if(resumeAt>0&&(!Number.isFinite(video.duration)||resumeAt<video.duration-15))video.currentTime=resumeAt;resumeAt=0;ready=true;lastMotion=performance.now();updateStatus();refreshTracks();if(settings.history)setListStatus(anime,'watching');tryPlay();
+  };
+  video.addEventListener('loadedmetadata',()=>acceptMediaMetadata(true));
+  video.addEventListener('durationchange',()=>acceptMediaMetadata());
+  video.addEventListener('play',()=>{if(!durationGuard.canPlay||video.dataset.sourceVersion!==String(streamVersion))video.pause()});
   video.addEventListener('resize',updateStatus);
-  const showBuffering=()=>{if(closing||autoplayBlocked)return;loading.style.display='grid';loading.querySelector('span')!.textContent=torrentId!==undefined?'Carregando vídeo… aguardando dados dos peers.':'Carregando vídeo… sua conexão está demorando a responder.'};
+  const showBuffering=()=>{if(closing||autoplayBlocked||sourceFailureMessage||video.dataset.sourceVersion!==String(streamVersion))return;loading.style.display='grid';loading.querySelector('span')!.textContent=torrentId!==undefined?'Carregando vídeo… aguardando dados dos peers.':'Carregando vídeo… sua conexão está demorando a responder.'};
   video.addEventListener('waiting',showBuffering);video.addEventListener('stalled',showBuffering);video.addEventListener('seeking',()=>{lastMotion=performance.now()});
-  video.addEventListener('playing',()=>{started=true;autoplayBlocked=false;lastMotion=performance.now();recovery.hidden=true;loading.style.display='none';if(!overlay.dataset.firstFrameMs){const mark=()=>{if(closing||overlay.dataset.firstFrameMs)return;overlay.dataset.firstFrameMs=String(Math.round(performance.now()-clickedAt));performance.mark('anibr-playback-first-frame');performance.measure('anibr-click-to-first-frame','anibr-playback-click','anibr-playback-first-frame')};if('requestVideoFrameCallback' in video)video.requestVideoFrameCallback(mark);else mark()}if(!settings.history)return;const checks=readStored<Record<string,{at:string;text:string}>>('anibr-availability',{});checks[`${animeKey(anime)}:${episode.season}:${episode.number}`]={at:new Date().toISOString(),text:`Reprodução iniciada · ${streams[activeStream].language||'Idioma não informado'}`};localStorage.setItem('anibr-availability',JSON.stringify(checks))});
-  video.addEventListener('timeupdate',()=>{if(ready&&Number.isFinite(video.currentTime)&&video.currentTime!==lastPlaybackTime){lastPlaybackTime=video.currentTime;lastMotion=performance.now()}prefetchNext();save(false).catch(()=>showToast('Não foi possível salvar o progresso.'))});video.addEventListener('pause',()=>save(false,true).catch(()=>showToast('Não foi possível salvar o progresso.')));video.addEventListener('ended',async()=>{await save(true,true).catch(()=>showToast('Não foi possível salvar a conclusão.'));ready=false;await stopTorrent();status.textContent=movie?'Filme concluído':'Episódio concluído';if(settings.auto_next&&next){await close();await openPlayer(next.number,next.season)}else if(next){const button=document.createElement('button');button.className='purple-button';button.textContent='Assistir próximo episódio';button.onclick=async()=>{await close();openPlayer(next!.number,next!.season)};stage.appendChild(button)}});
+  video.addEventListener('playing',()=>{if(!ready||!durationGuard.canPlay||video.dataset.sourceVersion!==String(streamVersion)){video.pause();return}started=true;autoplayBlocked=false;lastMotion=performance.now();recovery.hidden=true;loading.style.display='none';if(!overlay.dataset.firstFrameMs){const mark=()=>{if(closing||overlay.dataset.firstFrameMs)return;overlay.dataset.firstFrameMs=String(Math.round(performance.now()-clickedAt));performance.mark('anibr-playback-first-frame');performance.measure('anibr-click-to-first-frame','anibr-playback-click','anibr-playback-first-frame')};if('requestVideoFrameCallback' in video)video.requestVideoFrameCallback(mark);else mark()}if(!settings.history)return;const checks=readStored<Record<string,{at:string;text:string}>>('anibr-availability',{});checks[`${animeKey(anime)}:${episode.season}:${episode.number}`]={at:new Date().toISOString(),text:`Reprodução iniciada · ${streams[activeStream].language||'Idioma não informado'}`};localStorage.setItem('anibr-availability',JSON.stringify(checks))});
+  video.addEventListener('timeupdate',()=>{if(ready&&Number.isFinite(video.currentTime)&&video.currentTime!==lastPlaybackTime){lastPlaybackTime=video.currentTime;lastMotion=performance.now()}prefetchNext();save(false).catch(()=>showToast('Não foi possível salvar o progresso.'))});video.addEventListener('pause',()=>save(false,true).catch(()=>showToast('Não foi possível salvar o progresso.')));video.addEventListener('ended',async()=>{if(!ready||!durationGuard.canPlay)return;await save(true,true).catch(()=>showToast('Não foi possível salvar a conclusão.'));ready=false;await stopTorrent();status.textContent=movie?'Filme concluído':'Episódio concluído';if(settings.auto_next&&next){await close();await openPlayer(next.number,next.season)}else if(next){const button=document.createElement('button');button.className='purple-button';button.textContent='Assistir próximo episódio';button.onclick=async()=>{await close();openPlayer(next!.number,next!.season)};stage.appendChild(button)}});
   video.addEventListener('error',()=>{if(video.error&&!closing&&video.dataset.sourceVersion===String(streamVersion)){ready=false;advanceSource()}});
   overlay.querySelectorAll<HTMLElement>('[data-stream]').forEach(button=>button.onclick=()=>attachStream(Number(button.dataset.stream),new Set(),false));
   overlay.querySelectorAll<HTMLElement>('[data-jump-episode]').forEach(button=>button.onclick=async()=>{await close();openPlayer(Number(button.dataset.jumpEpisode))});
   overlay.querySelector('.previous-episode')?.addEventListener('click',async()=>{if(!previous)return;await close();openPlayer(previous.number)});overlay.querySelector('.next-episode')?.addEventListener('click',async()=>{if(!next)return;await close();openPlayer(next.number)});overlay.querySelector('.all-episodes')?.addEventListener('click',async()=>{await close();navigate('details',anime)});overlay.querySelector('.report-source')?.addEventListener('click',()=>showToast('Selecione outro servidor à direita ou confira suas fontes nas configurações.'));
   if(!movie&&anime.resume?.episode_id&&currentEpisodes.length===1)api.episodes(anime,episode.season).then(episodes=>{if(closing||request!==playerRequest)return;currentEpisodes=episodes;previous=episodes.filter(e=>e.number<episode.number).at(-1);next=episodes.find(e=>e.number>episode.number);overlay.querySelector<HTMLButtonElement>('.previous-episode')!.disabled=!previous;overlay.querySelector<HTMLButtonElement>('.next-episode')!.disabled=!next;refreshEpisodeSelector()}).catch(()=>{});
-  disposeControls=playerControls(overlay,video);
+  disposeControls=playerControls(overlay,video,tryPlay);
   attachStream(playbackOrder[0]??0);
 }
 function showPlaybackResolutionError(message:string,retry:()=>void,settings:()=>void){const overlay=document.createElement('div');overlay.className='source-required';overlay.innerHTML=`<section><h2>Não foi possível abrir este conteúdo</h2><p>${esc(message)}</p><div class="playback-actions"><button class="purple-button" data-resolution-retry>Tentar novamente</button><button class="outline-button" data-resolution-settings>Ver minhas fontes</button><button class="text-button" data-resolution-close>Voltar</button></div></section>`;document.body.append(overlay);let release=()=>{};const close=()=>{release();overlay.remove()};release=activateDialog(overlay,'Problema ao abrir conteúdo',close);overlay.querySelector<HTMLButtonElement>('[data-resolution-retry]')!.onclick=()=>{close();retry()};overlay.querySelector<HTMLButtonElement>('[data-resolution-settings]')!.onclick=()=>{close();settings()};overlay.querySelector<HTMLButtonElement>('[data-resolution-close]')!.onclick=close}

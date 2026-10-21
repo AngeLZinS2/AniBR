@@ -21,7 +21,9 @@ struct MockAddon {
 }
 
 impl MockAddon {
-    fn new(manifest: Value) -> Self {
+    fn new(manifest: Value) -> Self { Self::fixture(manifest, false) }
+    fn with_media(manifest: Value) -> Self { Self::fixture(manifest, true) }
+    fn fixture(manifest: Value, media: bool) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -35,6 +37,7 @@ impl MockAddon {
         let stop = Arc::new(AtomicBool::new(false));
         let server_paths = Arc::clone(&paths);
         let server_stop = Arc::clone(&stop);
+        let media_base = base.clone();
         let server = std::thread::spawn(move || {
             let deadline = Instant::now() + Duration::from_secs(20);
             while !server_stop.load(Ordering::Relaxed) && Instant::now() < deadline {
@@ -64,6 +67,19 @@ impl MockAddon {
                     .unwrap_or_default()
                     .to_owned();
                 server_paths.lock().unwrap().push(path.clone());
+                if media && path.ends_with(".m3u8") {
+                    // Every source label claims the selected movie. Only the
+                    // actual VOD runtime exposes the wrongly served TV episode.
+                    let body = if path.ends_with("/episode.m3u8") {
+                        "#EXTM3U\n#EXTINF:724.0159565,\nfirst.ts\n#EXTINF:724.0159565,\nsecond.ts\n#EXT-X-ENDLIST\n"
+                    } else if path.ends_with("/feature.m3u8") {
+                        "#EXTM3U\n#EXTINF:4641.664,\nfirst.ts\n#EXTINF:4641.664,\nsecond.ts\n#EXT-X-ENDLIST\n"
+                    } else {
+                        "#EXTM3U\n#EXTINF:24,\nfirst.ts\n"
+                    };
+                    let _ = write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                    continue;
+                }
                 let (status, body) = if path.ends_with("/manifest.json") {
                     ("200 OK", manifest.clone())
                 } else if path.contains("/meta/") {
@@ -71,16 +87,22 @@ impl MockAddon {
                         "200 OK",
                         json!({"meta": {
                             "id": "kitsu:49001", "type": "movie", "name": "Demon Slayer: Infinity Castle",
-                            "imdb_id": "tt32820897"
+                            "imdb_id": "tt32820897", "runtime": "155 min"
                         }}),
                     )
                 } else if path.contains("/stream/") {
                     (
                         "200 OK",
-                        json!({"streams": [{
+                        if media { json!({"streams": [
+                            {"name":"1080p Dub", "title":"Demon Slayer: Infinity Castle", "url":format!("{media_base}/episode.m3u8")},
+                            {"name":"1080p Dub", "title":"Demon Slayer: Infinity Castle", "url":format!("{media_base}/feature.m3u8")},
+                            {"name":"1080p Sub", "title":"Demon Slayer: Infinity Castle", "url":format!("{media_base}/unknown.mp4")},
+                            {"name":"1080p Sub", "title":"Demon Slayer: Infinity Castle", "url":format!("{media_base}/live.m3u8")},
+                            {"name":"1080p Torrent", "title":"Demon Slayer: Infinity Castle", "infoHash":"0123456789012345678901234567890123456789"}
+                        ]}) } else { json!({"streams": [{
                             "name": "Movie fixture 1080p", "title": "Demon Slayer: Infinity Castle T01 EP01",
                             "url": "https://example.test/movie.mp4"
-                        }]}),
+                        }]}) },
                     )
                 } else {
                     ("404 Not Found", json!({"error": "unexpected fixture path"}))
@@ -116,6 +138,7 @@ fn movie() -> movie_ids::MovieIdentity {
         canonical_id: "kitsu:49001".into(),
         imdb_id: Some("tt32820897".into()),
         title: "Demon Slayer: Infinity Castle".into(),
+        duration_seconds: None,
     }
 }
 
@@ -130,6 +153,7 @@ fn addon_movie_metadata_without_video_array_becomes_one_canonical_entry() {
         assert_eq!(entries[0].id, "kitsu:49001");
         assert_eq!(entries[0].title, "Demon Slayer: Infinity Castle");
         assert!(entries[0].is_movie);
+        assert_eq!(entries[0].duration, 9300);
         assert_eq!(entries[0].season, 1);
         assert_eq!(entries[0].number, 1.0);
     });
@@ -199,6 +223,35 @@ fn kitsu_movie_addons_receive_bare_canonical_id_for_their_declared_resource_type
             .iter()
             .all(|path| !path.contains("%3A49001%3A1") && !path.contains("/series/")));
     }
+}
+
+#[test]
+fn movie_media_runtime_vetoes_wrong_video_despite_correct_labels_without_guessing_unknown() {
+    let addon = MockAddon::with_media(json!({
+        "resources": ["stream"], "types": ["movie"], "idPrefixes": ["tt"]
+    }));
+    tauri::async_runtime::block_on(async {
+        let mut selected = movie();
+        selected.duration_seconds = Some(9300);
+        let (streams, rejected) = provider::resolve_addon_movie(&addon.base, &selected, None).await.unwrap();
+        assert_eq!(rejected, 1);
+        assert_eq!(streams.len(), 4);
+        // Keep original order, unknown (unavailable/live) and torrent options;
+        // unknown duration is never reinterpreted as evidence of compatibility.
+        assert!(streams[0].url.ends_with("/feature.m3u8"));
+        assert!(streams[1].url.ends_with("/unknown.mp4"));
+        assert!(streams[2].url.ends_with("/live.m3u8"));
+        assert_eq!(streams[3].format, "Torrent");
+        assert!(streams.iter().all(|source| source.title == "Demon Slayer: Infinity Castle"));
+        assert!(!streams.iter().any(|source| source.url.ends_with("/episode.m3u8")));
+        let media_queries = addon.paths().iter().filter(|path| path.ends_with(".m3u8") || path.ends_with(".mp4")).count();
+        assert_eq!(media_queries, 4);
+        selected.duration_seconds = None;
+        let (unprobed, rejected) = provider::resolve_addon_movie(&addon.base, &selected, None).await.unwrap();
+        assert_eq!(unprobed.len(), 5);
+        assert_eq!(rejected, 0);
+        assert_eq!(addon.paths().iter().filter(|path| path.ends_with(".m3u8") || path.ends_with(".mp4")).count(), media_queries);
+    });
 }
 
 #[test]
@@ -329,14 +382,21 @@ fn live_movies_use_feature_ids_and_return_media() {
             assert_eq!(id,imdb);assert_eq!(kind,"movie");
             let (streams,rejected)=provider::resolve_addon_movie("https://fenixflix.fenixhub.online",&movie,Some(&identity)).await.unwrap();
             assert!(!streams.is_empty(),"No options for {anime}");
-            let mut accessible=0;
-            for stream in &streams {if provider::video_available(&stream.url).await{accessible+=1;}}
-            println!("{anime}: {accessible}/{} media probes accessible",streams.len());
+            let expected = movie.duration_seconds.expect("movie runtime must be explicit in canonical metadata");
+            assert_eq!(entry.duration as u64, expected);
+            let mut measured = Vec::new();
+            for stream in &streams {
+                if let Some(actual) = crate::media_duration::probe(stream).await {
+                    assert!(!crate::media_duration::contradicts(expected, actual), "contradictory movie media retained for {anime}: expected={expected}, actual={actual}");
+                    measured.push(actual);
+                }
+            }
+            println!("{anime}: canonical runtime={expected}s, measured media runtimes={measured:?}; unmeasured={}", streams.len()-measured.len());
             if let Ok(directory)=std::env::var("ANIBR_TEST_MOVIE_MEDIA_DIRECTORY") {
                 std::fs::create_dir_all(&directory).unwrap();
                 std::fs::write(std::path::Path::new(&directory).join(format!("movie-{}-resolved.json",anime.replace(':',"-"))),serde_json::to_vec(&streams).unwrap()).unwrap();
             }
-            assert!(accessible>0,"No accessible media for {anime}");
+            assert!(!measured.is_empty(),"No measurable movie media for {anime}");
             println!("{anime}: movie ID verified, {} options, {rejected} incompatible options rejected",streams.len());
         }
     });

@@ -3,6 +3,7 @@ mod database;
 mod episode_ids;
 mod models;
 mod movie_ids;
+mod media_duration;
 #[cfg(test)]
 mod movie_flow_tests;
 mod player;
@@ -144,12 +145,13 @@ async fn resolve_streams(
 
     let mut resolution = StreamResolution {
         streams: Vec::new(), sources: Vec::new(), is_movie: movie.is_some(),
+        expected_duration: movie.as_ref().and_then(|movie| movie.duration_seconds),
     };
     let publish = |resolution: &StreamResolution, completed, finished| {
         if let (Some(id), Some(channel)) = (&request_id, &on_progress) {
             let _ = channel.send(StreamProgress {
                 request_id: id.clone(), streams: resolution.streams.clone(), sources: resolution.sources.clone(),
-                is_movie: resolution.is_movie, completed, total, finished,
+                is_movie: resolution.is_movie, expected_duration: resolution.expected_duration, completed, total, finished,
             });
         }
     };
@@ -177,10 +179,10 @@ async fn resolve_streams(
             match result {
                 Ok((streams, rejected)) => {
                     let torrents = streams.iter().filter(|s| s.format == "Torrent").count();
-                    let mut status = if streams.is_empty() { "Respondeu sem opções compatíveis para este episódio".into() }
+                    let mut status = if streams.is_empty() { if movie.is_some() { "Respondeu sem opções compatíveis para este filme".into() } else { "Respondeu sem opções compatíveis para este episódio".into() } }
                         else { format!("{} vídeos diretos · {} torrents", streams.len() - torrents, torrents) };
                     let pending = streams.iter().filter(|stream| stream.requires_file_selection).count();
-                    if pending > 0 { status.push_str(&format!(" · {pending} pacotes aguardam identificação automática do episódio")); }
+                    if pending > 0 { status.push_str(&format!(" · {pending} pacotes aguardam identificação automática do {}", if movie.is_some() { "filme" } else { "episódio" })); }
                     if rejected > 0 { status.push_str(&format!(" · {rejected} opções incompatíveis ou sem identificação suficiente descartadas")); }
                     (streams, SourceDiagnostic { source: host, status })
                 }
@@ -203,11 +205,11 @@ async fn resolve_streams(
 #[derive(Clone, serde::Serialize)]
 struct SourceDiagnostic { source: String, status: String }
 #[derive(Clone, serde::Serialize)]
-struct StreamResolution { streams: Vec<StreamSource>, sources: Vec<SourceDiagnostic>, is_movie: bool }
+struct StreamResolution { streams: Vec<StreamSource>, sources: Vec<SourceDiagnostic>, is_movie: bool, expected_duration: Option<u64> }
 #[derive(Clone, serde::Serialize)]
 struct StreamProgress {
     request_id: String, streams: Vec<StreamSource>, sources: Vec<SourceDiagnostic>,
-    is_movie: bool, completed: usize, total: usize, finished: bool,
+    is_movie: bool, expected_duration: Option<u64>, completed: usize, total: usize, finished: bool,
 }
 fn deduplicate_streams(streams:&mut Vec<StreamSource>){
     let mut seen=std::collections::HashSet::new();
@@ -221,10 +223,11 @@ mod source_tests {
         for is_movie in [true, false] {
             let progress = StreamProgress {
                 request_id: "movie-contract-fixture".into(), streams: Vec::new(), sources: Vec::new(),
-                is_movie, completed: 0, total: 2, finished: false,
+                is_movie, expected_duration: is_movie.then_some(9300), completed: 0, total: 2, finished: false,
             };
             let value = serde_json::to_value(progress).unwrap();
             assert_eq!(value["is_movie"], is_movie);
+            assert_eq!(value["expected_duration"], if is_movie { serde_json::json!(9300) } else { serde_json::Value::Null });
             assert_eq!(value["streams"], serde_json::json!([]));
             assert_eq!(value["completed"], 0);
             assert_eq!(value["finished"], false);

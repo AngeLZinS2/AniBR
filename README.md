@@ -96,10 +96,10 @@ flowchart LR
 
 ## Instalar e experimentar
 
-Versão desktop disponível: **0.3.10**, para **Windows 64 bits**.
+Versão desktop disponível: **0.3.11**, para **Windows 64 bits**.
 
-- **[Instalador Windows](http://173.212.251.120:8085/downloads/AniBR-0.3.10-Setup.exe)** — instalação assistida.
-- **[Versão portátil ZIP](http://173.212.251.120:8085/downloads/AniBR-0.3.10-Portable.zip)** — extraia todo o ZIP, entre na pasta `Portable` e execute `AniBR.exe`.
+- **[Instalador Windows](http://173.212.251.120:8085/downloads/AniBR-0.3.11-Setup.exe)** — instalação assistida.
+- **[Versão portátil ZIP](http://173.212.251.120:8085/downloads/AniBR-0.3.11-Portable.zip)** — extraia todo o ZIP, entre na pasta `Portable` e execute `AniBR.exe`.
 - **[SHA-256 dos arquivos](http://173.212.251.120:8085/downloads/SHA256SUMS.txt)** — conferência dos downloads.
 
 Ambas as versões utilizam WebView2 e os dados locais do perfil do Windows. O portátil dispensa a instalação do aplicativo, mas seus dados não ficam isolados dentro do ZIP.
@@ -133,9 +133,9 @@ Os instaladores são gerados em `src-tauri/target/release/bundle/` e o executáv
 
 Na entrega 0.3.9, o primeiro acesso e os filtros foram conferidos em Chromium headless: entrada anônima, personalização do nome, movimento reduzido, filtros pendentes e aplicados, remoção de chips, limites numéricos e navegação por teclado. Esses testes locais não representam medição de desempenho ou disponibilidade de servidores públicos.
 
-Validação0.3.10: **115 testes frontend**, **71 testes Rust** e build Windows aprovados; sete testes de serviços públicos são opcionais.
+Validação0.3.11: **121 testes frontend**, **85 testes Rust** e build Windows aprovados; sete testes de serviços públicos são opcionais.
 
-A versão 0.3.10 reúne as melhorias de experiência e reprodução da0.3.9, a correção de filmes, a busca em janela e a versão no rodapé. O teste real de filmes na Fenix confirmou IDs e mídia acessível para Infinity Castle, Your Name e A Viagem de Chihiro, com uma amostra de vídeo decodificada de cada. Não representa reprodução nativa integral dos filmes. A disponibilidade dos serviços externos continua dependendo da rede e das fontes.
+A versão 0.3.11 acrescenta a conferência da duração real das mídias dos filmes. A Fenix retornava vídeos de YAIBA com o título de Infinity Castle; agora durações claramente incompatíveis são descartadas antes da reprodução. O player também confere os metadados antes de iniciar ou salvar progresso, inclusive na retomada. Teste real manteve o filme de aproximadamente155 minutos e descartou três episódios de24 minutos. Your Name e A Viagem de Chihiro também mantiveram mídias com duração coerente. Duração compatível elimina essa contradição e não comprova sozinha toda a identidade audiovisual. Não representa reprodução nativa integral dos filmes. Busca em janela, versão no rodapé, CLI e melhorias anteriores foram preservadas.
 
 ## Usar a CLI AniBR
 

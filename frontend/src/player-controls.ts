@@ -5,7 +5,7 @@ const icon=(name:string)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="${n
 export const mediaClock=(seconds:number)=>{if(!Number.isFinite(seconds)||seconds<0)return '0:00';const n=Math.floor(seconds);return `${n>=3600?`${Math.floor(n/3600)}:`:''}${n>=3600?String(Math.floor(n/60)%60).padStart(2,'0'):Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`};
 
 /** Owns presentation only; playback, source selection and saving stay in main.ts. */
-export function playerControls(overlay:HTMLElement,video:HTMLVideoElement){
+export function playerControls(overlay:HTMLElement,video:HTMLVideoElement,requestPlay:()=>void=()=>{void video.play().catch(()=>{})}){
   overlay.classList.add('cinema-player');
   if(!overlay.hasAttribute('tabindex'))overlay.tabIndex=-1;
   const stage=overlay.querySelector<HTMLElement>('.video-stage')!;
@@ -73,7 +73,7 @@ export function playerControls(overlay:HTMLElement,video:HTMLVideoElement){
   const retry=extra.querySelector<HTMLElement>('.retry-stream')!;panel.append(retry);extra.remove();
   const play=controls.querySelector<HTMLButtonElement>('.cinema-play')!,mute=controls.querySelector<HTMLButtonElement>('.cinema-mute')!,volume=controls.querySelector<HTMLInputElement>('.cinema-volume')!,seek=controls.querySelector<HTMLInputElement>('.cinema-timeline input')!;
   const sync=()=>{play.innerHTML=icon(video.paused?'play':'pause');play.setAttribute('aria-label',video.paused?'Reproduzir':'Pausar');mute.innerHTML=icon(video.muted||video.volume===0?'mute':'volume');mute.setAttribute('aria-label',video.muted?'Ativar som':'Silenciar');volume.value=String(video.muted?0:video.volume);const duration=Number.isFinite(video.duration)?video.duration:0;seek.disabled=!duration;if(!scrubbing)seek.value=String(duration?Math.round(video.currentTime/duration*1000):0);seek.style.setProperty('--played',`${Number(seek.value)/10}%`);seek.setAttribute('aria-valuetext',`${mediaClock(video.currentTime)} de ${mediaClock(duration)}`);controls.querySelector('.elapsed')!.textContent=mediaClock(video.currentTime);controls.querySelector('.duration')!.textContent=mediaClock(duration);if(video.paused||video.ended)show()};
-  const toggle=()=>{if(video.paused)video.play().catch(()=>{});else video.pause()};
+  const toggle=()=>{if(video.paused)requestPlay();else video.pause()};
   on(play,'click',toggle);on(video,'click',()=>{closeMenus();toggle()});on(video,'dblclick',()=>fullscreen.click());
   on(mute,'click',()=>{video.muted=!video.muted});on(volume,'input',()=>{video.muted=false;video.volume=Number(volume.value)});
   on(seek,'input',()=>{scrubbing=true;controls.querySelector('.elapsed')!.textContent=mediaClock(Number(seek.value)/1000*video.duration);seek.style.setProperty('--played',`${Number(seek.value)/10}%`)});

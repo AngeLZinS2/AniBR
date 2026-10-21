@@ -7,6 +7,23 @@ pub struct MovieIdentity {
     pub canonical_id: String,
     pub imdb_id: Option<String>,
     pub title: String,
+    /// Canonical metadata runtime in seconds, never the duration of a played source.
+    pub duration_seconds: Option<u64>,
+}
+
+/// Kitsu's public runtime is an explicitly unit-bearing string (for example
+/// "155 min"). Bare numbers and source/stream labels are not runtime evidence.
+pub fn runtime_seconds(meta: &Value) -> Option<u64> {
+    let text = meta.get("runtime")?.as_str()?.trim();
+    static RUNTIME: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let pattern = RUNTIME.get_or_init(|| regex::Regex::new(
+        r"(?i)^\s*(?:(\d{1,2})\s*(?:h|hr|hours?)\s*)?(?:(\d{1,4})\s*(?:min|mins|minutes?)\s*)?$"
+    ).unwrap());
+    let captures = pattern.captures(text)?;
+    let hours = captures.get(1).map(|value| value.as_str().parse::<u64>()).transpose().ok()?.unwrap_or(0);
+    let minutes = captures.get(2).map(|value| value.as_str().parse::<u64>()).transpose().ok()?.unwrap_or(0);
+    let seconds = hours.checked_mul(3600)?.checked_add(minutes.checked_mul(60)?)?;
+    (seconds > 0 && seconds <= 24 * 3600).then_some(seconds)
 }
 
 fn is_canonical_id(id: &str) -> bool {
@@ -127,6 +144,7 @@ fn movie_metadata(meta: &Value, canonical_id: &str) -> Result<(MovieIdentity, Va
     video["season"] = Value::from(1);
     video["episode"] = Value::from(1);
     video["is_movie"] = Value::from(true);
+    video["duration"] = Value::from(runtime_seconds(meta).unwrap_or(0));
     if let Some(id) = selected_imdb.as_ref() {
         video["imdb_id"] = Value::from(id.clone());
     }
@@ -135,6 +153,7 @@ fn movie_metadata(meta: &Value, canonical_id: &str) -> Result<(MovieIdentity, Va
             canonical_id: canonical_id.to_owned(),
             imdb_id: selected_imdb,
             title,
+            duration_seconds: runtime_seconds(meta),
         },
         video,
     ))
@@ -198,6 +217,24 @@ mod tests {
             assert_eq!(entries[0]["episode"], 1);
             assert_eq!(entries[0]["is_movie"], true);
         }
+    }
+
+    #[test]
+    fn canonical_runtime_requires_units_and_is_carried_to_playback_entry() {
+        let mut meta = movie("kitsu:49001", Some("tt32820897"), "Infinity Castle");
+        for (runtime, expected) in [("155 min", 9300), ("2h 35min", 9300), ("106 minutes", 6360), ("1 hour", 3600), ("12 min", 720)] {
+            meta["runtime"] = json!(runtime);
+            assert_eq!(runtime_seconds(&meta), Some(expected));
+            assert_eq!(from_metadata(&meta, "kitsu:49001", 1, 1.0).unwrap().duration_seconds, Some(expected));
+            assert_eq!(videos(&meta, "kitsu:49001").unwrap()[0]["duration"], expected);
+        }
+        for runtime in [json!(155), json!("155"), json!(""), json!("0 min"), json!("unknown"), json!("155 min extra"), json!("NaN min"), json!("9999 min"), json!(null)] {
+            meta["runtime"] = runtime;
+            assert_eq!(runtime_seconds(&meta), None);
+            assert_eq!(videos(&meta, "kitsu:49001").unwrap()[0]["duration"], 0);
+        }
+        meta.as_object_mut().unwrap().remove("runtime");
+        assert_eq!(runtime_seconds(&meta), None);
     }
 
     #[test]
