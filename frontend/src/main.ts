@@ -15,6 +15,7 @@ import {historyBucket,rememberSearch,routeHash,parseRoute} from './experience';
 import {serverKey} from './playback';
 import {playerControls} from './player-controls';
 import {movieDurationGuard} from './media-duration';
+import {isAniListUnavailable} from './catalog-recovery';
 import {embeddedSubtitles} from './embedded-subtitles';
 import {subtitleLabel} from './subtitle-types';
 import {resolveTorrentEpisode,resolveTorrentMovie,rankedSourceIndices,streamDisplayTitle,nextReadySourceIndex,torrentPackageConflicts} from './torrent-selection';
@@ -126,7 +127,7 @@ async function renderHome(version:number){
     document.querySelector<HTMLButtonElement>('[data-prepare-sources]')?.addEventListener('click',()=>{setSettingsCategory('sources');navigate('settings')},{once:true});
     const dismiss=document.querySelector<HTMLButtonElement>('.setup-dismiss');if(dismiss)dismiss.onclick=()=>{showSetup=false;try{localStorage.setItem('anibr-source-guide-dismissed','true')}catch{}draw()};
   };
-  const load=async(name:string)=>{loading.add(name);errors.delete(name);draw();try{if(name==='history')history=await api.history();else if(name==='feeds'){feeds=await api.homeFeeds();cacheShown=false;feedTimestamp=new Date().toISOString()}else releases=await api.recentReleases();if(version!==renderVersion)return;try{localStorage.setItem('anibr-home-cache',JSON.stringify({feeds,releases,updatedAt:feedTimestamp}))}catch{}}catch{errors.set(name,name==='history'?'Não foi possível carregar seu progresso.':name==='feeds'?'Não foi possível atualizar as sugestões.':'Não foi possível atualizar as exibições.')}finally{loading.delete(name);draw()}};
+  const load=async(name:string)=>{loading.add(name);errors.delete(name);draw();try{if(name==='history')history=await api.history();else if(name==='feeds'){feeds=await api.homeFeeds();cacheShown=false;feedTimestamp=new Date().toISOString()}else releases=await api.recentReleases();if(version!==renderVersion)return;try{localStorage.setItem('anibr-home-cache',JSON.stringify({feeds,releases,updatedAt:feedTimestamp}))}catch{}}catch(error){errors.set(name,name!=='history'&&isAniListUnavailable(error)?'O AniList está temporariamente indisponível. Você pode continuar assistindo pela biblioteca e pelo histórico.':name==='history'?'Não foi possível carregar seu progresso.':name==='feeds'?'Não foi possível atualizar as sugestões.':'Não foi possível atualizar as exibições.')}finally{loading.delete(name);draw()}};
   api.listAddons().then(addons=>{showSetup=!addons.length&&localStorage.getItem('anibr-source-guide-dismissed')!=='true';draw()}).catch(()=>{});
   draw();await Promise.allSettled(['history','feeds','releases'].map(load));
 }
@@ -223,12 +224,12 @@ async function renderDetails(version=renderVersion){
     const visible=matches.slice((episodePage-1)*15,episodePage*15);
     const generation=++episodeGeneration;
     const finished=checked===episodes.length;
-    count.textContent=movie?available.length?'Filme lançado no AniList · Fontes consultadas ao assistir':'Consultando lançamento do filme…':`Temporada ${displaySeasonNumber(anime)} · ${available.length} episódios exibidos · ${term?`${matches.length} resultados · `:''}Até 15 por página`;
+    count.textContent=movie?available.length?'Lançamento do filme confirmado · Fontes consultadas ao assistir':'Consultando lançamento do filme…':`Temporada ${displaySeasonNumber(anime)} · ${available.length} episódios exibidos · ${term?`${matches.length} resultados · `:''}Até 15 por página`;
     profileCount.textContent=movie?'Filme':`${available.length} exibidos`;
     watch.disabled=!available.length;
     watch.onclick=()=>{if(available[0])openPlayer(available[0].number,available[0].season)};
     const fragment=document.createElement('template');
-    fragment.innerHTML=visible.map(ep=>`<article class="detail-episode" data-episode-row data-search="${esc(`${ep.number} ${ep.title}`.toLowerCase())}"><div class="episode-thumb">${ep.thumbnail||anime.bannerUrl||anime.coverUrl?`<img src="${esc(ep.thumbnail||anime.bannerUrl||anime.coverUrl||'')}" alt="Imagem de ${esc(anime.title)} · episódio ${ep.number}" loading="lazy" decoding="async"/>`:''}<span>${episodeLabel(anime,ep)}</span></div><div><strong>${esc(ep.title||`Episódio ${ep.number}`)}</strong><small>${isMovie(anime,ep)?'Filme lançado no AniList · Vídeo não verificado':`Exibido no AniList · Vídeo não verificado · Temporada ${displaySeasonNumber(anime,ep.season)}`}</small></div><button data-play="${ep.number}" data-season="${ep.season}">Assistir</button></article>`).join('')||`<div class="episode-empty"><b>${term?'Nenhum episódio encontrado':finished?'Nenhum episódio exibido confirmado':'Consultando episódios…'}</b><span>${term?'Busque pelo nome ou número em todos os episódios.':'A disponibilidade de vídeo é consultada nas fontes ao assistir.'}</span></div>`;
+    fragment.innerHTML=visible.map(ep=>`<article class="detail-episode" data-episode-row data-search="${esc(`${ep.number} ${ep.title}`.toLowerCase())}"><div class="episode-thumb">${ep.thumbnail||anime.bannerUrl||anime.coverUrl?`<img src="${esc(ep.thumbnail||anime.bannerUrl||anime.coverUrl||'')}" alt="Imagem de ${esc(anime.title)} · episódio ${ep.number}" loading="lazy" decoding="async"/>`:''}<span>${episodeLabel(anime,ep)}</span></div><div><strong>${esc(ep.title||`Episódio ${ep.number}`)}</strong><small>${isMovie(anime,ep)?'Lançamento do filme confirmado · Vídeo não verificado':`Exibição confirmada · Vídeo não verificado · Temporada ${displaySeasonNumber(anime,ep.season)}`}</small></div><button data-play="${ep.number}" data-season="${ep.season}">Assistir</button></article>`).join('')||`<div class="episode-empty"><b>${term?'Nenhum episódio encontrado':finished?'Nenhum episódio exibido confirmado':'Consultando episódios…'}</b><span>${term?'Busque pelo nome ou número em todos os episódios.':'A disponibilidade de vídeo é consultada nas fontes ao assistir.'}</span></div>`;
     list.replaceChildren(fragment.content);
     list.querySelectorAll<HTMLElement>('[data-play]').forEach(button=>button.onclick=()=>openPlayer(Number(button.dataset.play),Number(button.dataset.season)));
     list.querySelectorAll<HTMLElement>('.detail-episode small').forEach(label=>label.textContent=label.textContent?.replace('Link da fonte acessível','Fonte consultada ao assistir')||'');
@@ -242,15 +243,15 @@ async function renderDetails(version=renderVersion){
   };
   if(episodeSearch)episodeSearch.oninput=()=>{episodePage=1;updateAvailable(episodes,episodes.length)};
   updateAvailable([],0);
-  count.textContent=isMovie(anime)?'Consultando lançamento do filme no AniList…':'Consultando episódios no AniList…';
-  list.innerHTML=`<div class="episode-empty"><span>${isMovie(anime)?'Consultando o filme no AniList…':'Carregando lista de episódios do AniList…'}</span></div>`;
+  count.textContent=isMovie(anime)?'Conferindo lançamento do filme…':'Conferindo episódios lançados…';
+  list.innerHTML=`<div class="episode-empty"><span>${isMovie(anime)?'Conferindo lançamento do filme…':'Carregando episódios confirmados…'}</span></div>`;
   try{
     episodes=await episodesRequest;const latest=(await progressRequest)[0];if(version!==renderVersion)return;
     if(latest){const index=episodes.findIndex(ep=>ep.season===latest.season&&ep.number===(latest.completed?latest.episode+1:latest.episode));if(index>=0)episodePage=Math.floor(index/15)+1;}else if(anime.latestEpisode){const index=episodes.findIndex(ep=>ep.number===anime.latestEpisode);if(index>=0)episodePage=Math.floor(index/15)+1;}
     updateAvailable(episodes,episodes.length);
     api.providerEpisodes(anime).then(metadata=>{if(version!==renderVersion)return;episodes=episodes.map(ep=>{const match=metadata.find(item=>item.anime_id===anime.id&&item.season===ep.season&&item.number===ep.number);return match?{...ep,...match}:ep});updateAvailable(episodes,episodes.length)}).catch(()=>{});
-    if(!episodes.length)list.innerHTML=`<div class="episode-empty"><b>${isMovie(anime)?'Lançamento do filme ainda não confirmado no AniList':'Nenhum episódio exibido confirmado no AniList'}</b></div>`;
-  }catch(error){if(version!==renderVersion)return;count.textContent='AniList não respondeu';list.innerHTML='<div class="episode-empty"><b>Não foi possível obter a lista de episódios</b><span></span></div>';list.querySelector('span')!.textContent=error instanceof Error?error.message:String(error);}
+    if(!episodes.length)list.innerHTML=`<div class="episode-empty"><b>${isMovie(anime)?'Lançamento do filme ainda não confirmado':'Nenhum episódio lançado confirmado'}</b></div>`;
+  }catch(error){if(version!==renderVersion)return;count.textContent='Catálogo indisponível';list.innerHTML='<div class="episode-empty"><b>Não foi possível obter a lista de episódios</b><span></span></div>';list.querySelector('span')!.textContent=error instanceof Error?error.message:String(error);}
 }
 
 async function continuePlayback(anime:Anime){

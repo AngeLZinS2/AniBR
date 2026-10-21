@@ -9,6 +9,8 @@ mod movie_flow_tests;
 mod player;
 mod playback_requests;
 mod provider;
+mod anilist_client;
+mod kitsu_identity;
 mod stream_identity;
 mod torrent;
 mod translation;

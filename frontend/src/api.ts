@@ -8,10 +8,11 @@ import {normalizeQuality} from './quality';
 import {translationSegments,translatedSegment} from './translation';
 import {explicitSeasonNumber,numberSeasonFamily} from './season-number';
 import {confirmedSchedules,type Schedule} from './release-feed';
+import {isAniListUnavailable,releasedCanonicalEpisodes} from './catalog-recovery';
 
 export type Anime = {format?:string;id:string;title:string;subtitle:string;description:string;year:number;rating:number;episodes:number;watched?:number;progress?:number;favorite?:boolean;color:string;tags:string[];provider?:string;coverUrl?:string;bannerUrl?:string;latestEpisode?:number;airedAt?:number;confirmedRelease?:boolean;resume?:ProgressEntry;status?:string;seasonNumber?:number;trailer?:{id:string;site:string;thumbnail?:string}|null};
 type BackendAnime={format?:string;id:string;title:string;title_ptbr?:string;cover_url?:string;banner_url?:string;synopsis?:string;genres?:string[];year?:number;total_episodes?:number;provider?:string;available_languages?:string[];latest_episode?:number;aired_at?:number;confirmed_release?:boolean;rating?:number;status?:string;trailer?:{id:string;site:string;thumbnail?:string}|null};
-export type Episode={is_movie?:boolean;id:string;anime_id:string;season:number;number:number;title:string;duration:number;thumbnail:string};
+export type Episode={is_movie?:boolean;id:string;anime_id:string;season:number;number:number;title:string;duration:number;thumbnail:string;air_date?:string};
 export type StreamSource={url:string;quality:string;language:string;format:string;is_hls:boolean;source:string;torrent_file_index?:number|null;requires_file_selection?:boolean;title?:string;seeders?:number|null;episode_target?:{season:number;episode:number}|null};
 export type StreamResolution={is_movie?:boolean;expected_duration?:number|null;streams:StreamSource[];sources:{source:string;status:string}[]};
 export type StreamProgress=StreamResolution&{request_id:string;completed:number;total:number;finished:boolean};
@@ -77,12 +78,23 @@ export const api={
   async favorites():Promise<Anime[]>{const entries=isDesktop()?await invoke<{anime_id:string;anime_title:string;provider:string;cover_url?:string;synopsis?:string}[]>('list_favorites'):readStored('anipt-favorites',[]);return entries.map((f:{anime_id:string;anime_title:string;provider:string;cover_url?:string;synopsis?:string})=>({...normalize({id:f.anime_id,title:f.anime_title,provider:f.provider,cover_url:f.cover_url,synopsis:f.synopsis}),favorite:true}))},
   async history():Promise<Anime[]>{return (isDesktop()?await invoke<ProgressEntry[]>('list_history',{limit:100}):localProgress().sort((a,b)=>(b.watched_at||'').localeCompare(a.watched_at||''))).map(historyAnime)},
   async episodes(anime:Anime,season=1):Promise<Episode[]>{return cached(`anilist-episode-list:${anime.id}:${season}`,async()=>{
-    const [limit,metadata]=await Promise.all([api.releasedEpisodeLimit(anime),anime.format?Promise.resolve(anime):api.metadata(anime).catch(()=>anime)]);
+    let limit:number,metadata:Anime;
+    try{[limit,metadata]=await Promise.all([api.releasedEpisodeLimit(anime),anime.format?Promise.resolve(anime):api.metadata(anime).catch(()=>anime)])}
+    catch(error){
+      if(!isDesktop()||!/^anilist:[1-9]\d*$/.test(anime.id)||!isAniListUnavailable(error))throw error;
+      const episodes=releasedCanonicalEpisodes(await invoke<Episode[]>('get_episodes',{animeId:anime.id,season,provider:anime.provider||'multi',requestId:null}),anime.id,season);
+      if(episodes.some(episode=>episode.is_movie))anime.format='MOVIE';
+      return episodes;
+    }
     const movie=metadata.format==='MOVIE';if(metadata.format)anime.format=metadata.format;
     return Array.from({length:movie?Math.min(1,limit):limit},(_,index)=>({id:`catalog:${anime.id}:${index+1}`,anime_id:anime.id,season:movie?1:season,number:index+1,title:movie?anime.title:`Episódio ${index+1}`,duration:0,thumbnail:'',is_movie:movie}));
   },60000)},
   async providerEpisodes(anime:Anime,season=1,requestId?:string):Promise<Episode[]>{const load=async()=>{
-    if(isDesktop()){const [episodes,limit]=await Promise.all([invoke<Episode[]>('get_episodes',{animeId:anime.id,season,provider:anime.provider||'multi',requestId:requestId??null}),api.releasedEpisodeLimit(anime)]);return episodes.filter(ep=>ep.number>0&&ep.number<=limit)}
+    if(isDesktop()){
+      const released=api.releasedEpisodeLimit(anime).catch(error=>{if(/^anilist:[1-9]\d*$/.test(anime.id)&&isAniListUnavailable(error))return null;throw error});
+      const [episodes,limit]=await Promise.all([invoke<Episode[]>('get_episodes',{animeId:anime.id,season,provider:anime.provider||'multi',requestId:requestId??null}),released]);
+      return limit===null?releasedCanonicalEpisodes(episodes,anime.id,season):episodes.filter(ep=>ep.number>0&&ep.number<=limit);
+    }
     const limit=await api.releasedEpisodeLimit(anime);
     const spec=anime.provider?.replace(/^addon:/,'');if(!spec)throw new Error('Esta fonte precisa do app desktop.');
     const [base,kind='anime']=spec.split('|');const response=await fetch(`${base}/meta/${kind}/${encodeURIComponent(anime.id)}.json`,{signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error('A fonte não encontrou os episódios deste identificador.');

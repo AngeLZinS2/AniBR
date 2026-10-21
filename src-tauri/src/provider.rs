@@ -459,14 +459,8 @@ pub async fn recent_releases() -> Result<Vec<Anime>, String> {
         .map_err(|e| e.to_string())?
         .as_secs() as i64;
     let query = r#"query ($to:Int){Page(page:1,perPage:50){airingSchedules(airingAt_lesser:$to,sort:TIME_DESC){episode airingAt media{id format title{romaji english} description(asHtml:false) genres seasonYear averageScore isAdult coverImage{extraLarge large} bannerImage}}}}"#;
-    let body = serde_json::json!({"query":query,"variables":{"to":now}});
-    let json: Value = client()?
-        .post("https://graphql.anilist.co")
-        .json(&body)
-        .send().await.map_err(|e| e.to_string())?
-        .error_for_status().map_err(|e| e.to_string())?
-        .json().await.map_err(|e| e.to_string())?;
-    let schedules = json.pointer("/data/Page/airingSchedules").and_then(Value::as_array).ok_or("AniList não retornou a agenda")?;
+    let json = query_anilist(query,serde_json::json!({"to":now})).await?;
+    let schedules = json.pointer("/Page/airingSchedules").and_then(Value::as_array).ok_or("AniList não retornou a agenda")?;
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for item in schedules {
@@ -516,23 +510,15 @@ fn anilist_media(media: &Value) -> Option<Anime> {
 }
 
 pub async fn query_anilist(query: &str, variables: Value) -> Result<Value, String> {
-    if !query.trim_start().starts_with("query") || query.contains("mutation") {
-        return Err("Somente consultas de catálogo são permitidas".into());
-    }
-    let json: Value = client()?.post("https://graphql.anilist.co")
-        .json(&serde_json::json!({"query":query,"variables":variables}))
-        .send().await.map_err(|e|e.to_string())?.error_for_status().map_err(|e|e.to_string())?
-        .json().await.map_err(|e|e.to_string())?;
-    if let Some(errors) = json.get("errors") { return Err(format!("AniList: {errors}")); }
-    json.get("data").cloned().ok_or("AniList não retornou dados".into())
+    crate::anilist_client::query(query, variables).await
 }
 
 pub async fn anilist_home() -> Result<HomeFeeds, String> {
     let fields = "id format title{english romaji} status seasonYear averageScore episodes description(asHtml:false) genres isAdult coverImage{extraLarge large} bannerImage";
     let query = format!("query {{ trending:Page(page:1,perPage:24){{media(type:ANIME,isAdult:false,sort:TRENDING_DESC){{{fields}}}}} popular:Page(page:1,perPage:24){{media(type:ANIME,isAdult:false,sort:POPULARITY_DESC){{{fields}}}}} recent:Page(page:1,perPage:24){{media(type:ANIME,isAdult:false,sort:ID_DESC){{{fields}}}}} }}");
-    let json:Value=client()?.post("https://graphql.anilist.co").json(&serde_json::json!({"query":query})).send().await.map_err(|e|e.to_string())?.error_for_status().map_err(|e|e.to_string())?.json().await.map_err(|e|e.to_string())?;
+    let json=query_anilist(&query,serde_json::json!({})).await?;
     let parse = |path:&str| json.pointer(path).and_then(Value::as_array).into_iter().flatten().filter_map(anilist_media).collect::<Vec<_>>();
-    Ok(HomeFeeds { trending:parse("/data/trending/media"), popular:parse("/data/popular/media"), recent:parse("/data/recent/media") })
+    Ok(HomeFeeds { trending:parse("/trending/media"), popular:parse("/popular/media"), recent:parse("/recent/media") })
 }
 pub async fn search(query: &str, provider: &str, addons: &[String]) -> Result<Vec<Anime>, String> {
     if provider == "multi" || provider == "all" {
@@ -636,7 +622,13 @@ pub async fn seasons(anime_id: &str, _provider: &str) -> Result<Vec<Season>, Str
 pub async fn episodes(anime_id: &str, season: i64, provider: &str) -> Result<Vec<Episode>, String> {
     if let Some(spec)=provider.strip_prefix("addon:") {
         let (base,kind)=spec.rsplit_once('|').unwrap_or((spec,"series"));
-        let url=format!("{}/meta/{}/{}.json",base.trim_end_matches('/'),kind,urlencoding::encode(anime_id));
+        // The Kitsu addon's AniList alias can itself require the unavailable
+        // AniList API. Resolve its explicit Kitsu mapping independently first.
+        let canonical = if anime_id.starts_with("anilist:") && reqwest::Url::parse(base).ok().and_then(|url|url.host_str().map(str::to_owned)).as_deref()==Some("anime-kitsu.strem.fun") {
+            crate::kitsu_identity::canonical_id(anime_id).await.ok()
+        } else { None };
+        let requested_id = canonical.as_deref().unwrap_or(anime_id);
+        let url=format!("{}/meta/{}/{}.json",base.trim_end_matches('/'),kind,urlencoding::encode(requested_id));
         let response=client()?.get(url).timeout(addon_timeout(base)).send().await.map_err(|_|"Falha de rede ou timeout ao consultar metadados do anime")?;
         if !response.status().is_success(){return Err(format!("Falha ao consultar metadados: HTTP {}",response.status().as_u16()));}
         let json:Value=response.json().await.map_err(|_|"Resposta de metadados inválida: não retornou JSON")?;
@@ -875,8 +867,20 @@ pub async fn stream_season_identity(anime_id:&str)->Result<Option<crate::stream_
     static IDENTITIES:OnceLock<Mutex<HashMap<i64,(std::time::Instant,crate::stream_identity::SeasonIdentity)>>>=OnceLock::new();
     let cache=IDENTITIES.get_or_init(||Mutex::new(HashMap::new()));
     if let Some(identity)=cache.lock().ok().and_then(|items|items.get(&id).filter(|(time,_)|time.elapsed().as_secs()<3600).map(|(_,value)|value.clone())){return Ok(Some(identity));}
-    let data=query_anilist("query StreamSeasonIdentity($id:Int!){Media(id:$id,type:ANIME){id format title{english romaji native} relations{edges{relationType node{id type title{english romaji native}}}}}}",serde_json::json!({"id":id})).await.map_err(|_|"Não foi possível conferir a identificação das fontes no AniList. Verifique a conexão e tente novamente.")?;
-    let identity=crate::stream_identity::SeasonIdentity::from_media(&data["Media"])?;
+    let result=query_anilist("query StreamSeasonIdentity($id:Int!){Media(id:$id,type:ANIME){id format title{english romaji native} relations{edges{relationType node{id type title{english romaji native}}}}}}",serde_json::json!({"id":id})).await;
+    let identity=match result {
+        Ok(data) => {
+            if data.pointer("/Media/id").and_then(Value::as_i64)!=Some(id) || data.pointer("/Media/relations/edges").and_then(Value::as_array).is_none() {
+                return Err("O catálogo não retornou a identidade completa desta obra".into());
+            }
+            crate::stream_identity::SeasonIdentity::from_media(&data["Media"])?
+        },
+        Err(error) if crate::anilist_client::is_unavailable(&error) => {
+            let canonical=crate::kitsu_identity::canonical_id(anime_id).await.map_err(|_| format!("{error} Também não foi possível confirmar o vínculo desta obra no Kitsu; tente novamente mais tarde."))?;
+            crate::kitsu_identity::season_identity(anime_id,&canonical).await?
+        },
+        Err(error) => return Err(error),
+    };
     if let Ok(mut items)=cache.lock(){items.insert(id,(std::time::Instant::now(),identity.clone()));}
     Ok(Some(identity))
 }
@@ -901,6 +905,11 @@ async fn validate_season_mapping_uncached(anime_id:&str,canonical_id:&str)->Resu
     };
     if let Some(actual)=mapped_id(&mapping,"anilist/anime") {
         return if actual==expected {Ok(())} else {Err("A fonte retornou outra temporada; reprodução bloqueada para evitar episódios incorretos".into())};
+    }
+    // A reverse mapping also explicitly names both catalog owners. It does
+    // not require AniList's idMal API when the forward response omits AniList.
+    if let Ok(expected_canonical)=crate::kitsu_identity::canonical_id(anime_id).await {
+        return if expected_canonical==canonical_id {Ok(())} else {Err("A fonte retornou outra temporada; reprodução bloqueada para evitar episódios incorretos".into())};
     }
     if let Some(mal)=mapped_id(&mapping,"myanimelist/anime") {
         let id=expected.parse::<i64>().map_err(|_|"ID AniList inválido")?;

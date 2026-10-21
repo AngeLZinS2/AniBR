@@ -401,3 +401,40 @@ fn live_movies_use_feature_ids_and_return_media() {
         }
     });
 }
+
+#[test]
+#[ignore = "live AniList availability and authoritative Kitsu recovery; run explicitly"]
+fn live_anilist_outage_recovers_canonical_playback_identity() {
+    tauri::async_runtime::block_on(async {
+        let unavailable = match provider::query_anilist("query Availability { Media(id:21459,type:ANIME){id} }", json!({})).await {
+            Err(error) if crate::anilist_client::is_unavailable(&error) => { println!("Availability: {error}"); true },
+            Ok(_) => { println!("AniList recovered; local HTTP fixtures cover the outage scenario."); false },
+            Err(error) => panic!("Unexpected catalog validation failure: {error}"),
+        };
+        for (anime, canonical, global, is_movie) in [
+            ("anilist:21459", "kitsu:11469", Some(1), false),
+            ("anilist:100166", "kitsu:13881", Some(3), false),
+            ("anilist:178788", "kitsu:49001", None, true),
+        ] {
+            assert_eq!(crate::kitsu_identity::canonical_id(anime).await.unwrap(), canonical);
+            let identity = provider::stream_season_identity(anime).await.unwrap().unwrap();
+            assert_eq!(identity.is_movie, is_movie);
+            if anime=="anilist:21459" { assert!(!identity.has_prequel, "complete Kitsu relationships must retain first-part evidence"); }
+            if anime=="anilist:100166" { assert!(identity.has_prequel); }
+            let entries=provider::episodes(anime,1,"addon:https://anime-kitsu.strem.fun|anime").await.unwrap();
+            let first=entries.iter().find(|episode|episode.number==1.0).unwrap();
+            assert!(!first.air_date.is_empty(), "release date is required by the outage UI fallback");
+            if let Some(global) = global {
+                assert_eq!(first.id,format!("{canonical}:1"));
+                let mapped=provider::verified_episode_mapping(&first.id,1,1.0).await.unwrap().unwrap();
+                assert_eq!(mapped.stream_id(),format!("tt5626028:{global}:1"));
+            } else {
+                assert_eq!(first.id,canonical);
+                assert_eq!(first.duration,9300);
+                assert_eq!(provider::verified_movie_identity(anime,&first.id,1,1.0).await.unwrap().imdb_id.as_deref(),Some("tt32820897"));
+            }
+            println!("{anime}: owner={canonical}, is_movie={is_movie}, released={}, outage={unavailable}",first.air_date);
+        }
+        assert!(provider::validate_episode_identity("anilist:21459","kitsu:13881:1").await.is_err());
+    });
+}

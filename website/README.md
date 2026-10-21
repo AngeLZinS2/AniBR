@@ -20,6 +20,8 @@ Atualização 0.3.9: novos pacotes com melhorias de navegação, biblioteca, con
 
 Publicação 0.3.9: release VPS `20261016T174929Z`, serviço saudável; os dois pacotes foram baixados pelo endereço público e seus SHA-256 comparados ao manifesto. Downloads anteriores preservados.
 
-Atualização0.3.11: busca sobre a página, filmes com identificação própria e versão no rodapé. Inclui as melhorias de experiência/reprodução da0.3.9. Novos downloads Windows e hashes em dist/downloads/SHA256SUMS.txt; extraia o ZIP e abra Portable/AniBR.exe.
+Atualização0.3.12: busca sobre a página, filmes com identificação própria e versão no rodapé. Inclui as melhorias de experiência/reprodução da0.3.9. Novos downloads Windows e hashes em dist/downloads/SHA256SUMS.txt; extraia o ZIP e abra Portable/AniBR.exe.
 
-Correção0.3.11: mídias de filmes são conferidas pela duração real antes de reproduzir. Três opções da Fenix que entregavam episódios de YAIBA com rótulo de Infinity Castle foram rejeitadas; o filme de155 minutos foi preservado. A reprodução também é validada no player, sem alterar uma escolha manual silenciosamente.
+Correção0.3.12: mídias de filmes são conferidas pela duração real antes de reproduzir. Três opções da Fenix que entregavam episódios de YAIBA com rótulo de Infinity Castle foram rejeitadas; o filme de155 minutos foi preservado. A reprodução também é validada no player, sem alterar uma escolha manual silenciosamente.
+
+Correção0.3.12: identificação e lista de episódios recuperam dados canônicos Kitsu quando o AniList está temporariamente indisponível. Bibliotecas/dados locais preservados; fontes e rede continuam determinando disponibilidade de mídia.

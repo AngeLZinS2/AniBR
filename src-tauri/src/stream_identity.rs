@@ -80,6 +80,107 @@ impl SeasonIdentity {
         })
     }
 
+    /// An AniList outage does not erase an independently verified Kitsu owner.
+    /// Missing or partial relationship data cannot prove this is a first part.
+    pub fn from_kitsu(resource: &Value, relationships: Option<&Value>) -> Result<Self, String> {
+        let owner = resource.get("id").and_then(Value::as_str)
+            .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
+            .ok_or("O Kitsu não informou o proprietário da obra")?;
+        if resource.get("type").and_then(Value::as_str) != Some("anime") {
+            return Err("Os metadados Kitsu não pertencem a um anime".into());
+        }
+        let attributes = resource.get("attributes").ok_or("Metadados Kitsu incompletos")?;
+        let subtype = attributes.get("subtype").and_then(Value::as_str)
+            .ok_or("O Kitsu não informou o formato da obra")?.to_ascii_lowercase();
+        if !matches!(subtype.as_str(), "tv" | "movie" | "ova" | "ona" | "special" | "music") {
+            return Err("O Kitsu informou um formato de obra desconhecido".into());
+        }
+        let aliases = |node: &Value| {
+            let attributes = &node["attributes"];
+            let mut aliases = attributes.get("titles").and_then(Value::as_object)
+                .into_iter().flat_map(|titles| titles.values()).filter_map(Value::as_str)
+                .chain(attributes.get("canonicalTitle").and_then(Value::as_str))
+                .map(normalized_title).filter(|title| !title.is_empty()).collect::<Vec<_>>();
+            aliases.sort();
+            aliases.dedup();
+            aliases
+        };
+        let requested = aliases(resource);
+        if requested.is_empty() {
+            return Err("O Kitsu não informou o título necessário para conferir as fontes".into());
+        }
+        let mut other_parts = Vec::new();
+        let mut has_prequel = false;
+        let mut complete = false;
+        if let Some(document) = relationships {
+            if let Some(edges) = document.get("data").and_then(Value::as_array) {
+                let collection_owner = document.pointer("/links/first").and_then(Value::as_str)
+                    .and_then(|url| reqwest::Url::parse(url).ok())
+                    .map(|url| url.scheme() == "https" && url.host_str() == Some("kitsu.io")
+                        && url.path() == format!("/api/edge/anime/{owner}/media-relationships"))
+                    .unwrap_or(false);
+                if !collection_owner {
+                    return Ok(Self { requested, other_parts, has_prequel: true, is_movie: subtype == "movie" });
+                }
+                complete = document.pointer("/meta/count").and_then(Value::as_u64) == Some(edges.len() as u64)
+                    && document.pointer("/links/next").map(Value::is_null).unwrap_or(true);
+                let included = document.get("included").and_then(Value::as_array);
+                for edge in edges {
+                    if edge.get("type").and_then(Value::as_str) != Some("mediaRelationships") {
+                        complete = false;
+                        continue;
+                    }
+                    if let Some(source) = edge.pointer("/relationships/source/data") {
+                        if source.get("type").and_then(Value::as_str) != Some("anime")
+                            || source.get("id").and_then(Value::as_str) != Some(owner) {
+                            complete = false;
+                            continue;
+                        }
+                    }
+                    let Some(role) = edge.pointer("/attributes/role").and_then(Value::as_str) else {
+                        complete = false;
+                        continue;
+                    };
+                    if !matches!(role, "prequel" | "sequel") { continue; }
+                    let Some(destination) = edge.pointer("/relationships/destination/data") else {
+                        complete = false;
+                        continue;
+                    };
+                    // Manga adaptations do not determine the anime's first part.
+                    let Some(kind) = destination.get("type").and_then(Value::as_str) else {
+                        complete = false;
+                        continue;
+                    };
+                    if kind != "anime" { continue; }
+                    if role == "prequel" { has_prequel = true; }
+                    let Some(id) = destination.get("id").and_then(Value::as_str) else {
+                        complete = false;
+                        continue;
+                    };
+                    let matches = included.into_iter().flatten().filter(|node|
+                        node.get("type").and_then(Value::as_str) == Some("anime")
+                            && node.get("id").and_then(Value::as_str) == Some(id)
+                    ).collect::<Vec<_>>();
+                    if matches.len() != 1 {
+                        complete = false;
+                        continue;
+                    }
+                    let titles = aliases(matches[0]);
+                    if titles.is_empty() { complete = false; }
+                    other_parts.extend(titles.into_iter().filter(|title| !requested.contains(title)));
+                }
+            }
+        }
+        other_parts.sort();
+        other_parts.dedup();
+        Ok(Self {
+            requested,
+            other_parts,
+            has_prequel: has_prequel || !complete,
+            is_movie: subtype == "movie",
+        })
+    }
+
     fn accepts(&self, stream: &StreamSource) -> bool {
         let label = format!(" {} ", normalized_title(&stream.quality));
         let specificity = |titles: &[String]| {
@@ -433,5 +534,75 @@ mod episode_regressions {
             .into_iter().map(source).collect();
         assert_eq!(filter_episode_streams(&mut streams,Some(&identity),1,1.0),2);
         assert_eq!(streams.len(),1);
+    }
+}
+
+
+#[cfg(test)]
+mod kitsu_identity_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn resource(id: &str, subtype: &str, title: &str) -> Value {
+        json!({"type":"anime","id":id,"attributes":{"subtype":subtype,"canonicalTitle":title,"titles":{"en":title}}})
+    }
+    fn relations(owner: &str, edges: Vec<Value>, included: Vec<Value>) -> Value {
+        json!({"meta":{"count":edges.len()},"links":{"first":format!("https://kitsu.io/api/edge/anime/{owner}/media-relationships?include=destination")},"data":edges,"included":included})
+    }
+    fn edge(role: &str, destination: &str) -> Value {
+        json!({"type":"mediaRelationships","attributes":{"role":role},"relationships":{"destination":{"data":{"type":"anime","id":destination}}}})
+    }
+    fn stream(title: &str) -> StreamSource {
+        StreamSource { url:"https://example.test/video.mp4".into(), quality:title.into(), language:"Dublado".into(), format:"MP4".into(), is_hls:false, source:"Fixture".into(), torrent_file_index:None, requires_file_selection:false, title:String::new(), seeders:None, episode_target:None }
+    }
+    #[test]
+    fn kitsu_complete_first_part_has_no_prequel_and_vetoes_the_known_sequel() {
+        let metadata = resource("11469", "TV", "My Hero Academia");
+        let relatives = relations("11469", vec![edge("sequel", "12268")], vec![resource("12268", "TV", "My Hero Academia Season 2")]);
+        let identity = SeasonIdentity::from_kitsu(&metadata, Some(&relatives)).unwrap();
+        assert!(!identity.has_prequel);
+        assert!(!identity.is_movie);
+        let mut options = vec![stream("My Hero Academia T01 EP01"), stream("My Hero Academia Season 2 T01 EP01")];
+        assert_eq!(filter_streams(&mut options, Some(&identity)), 1);
+        assert_eq!(options[0].quality, "My Hero Academia T01 EP01");
+        let empty = relations("11469", vec![], vec![]);
+        assert!(!SeasonIdentity::from_kitsu(&metadata, Some(&empty)).unwrap().has_prequel);
+    }
+    #[test]
+    fn kitsu_sequel_preserves_prequel_and_movie_type_remains_explicit() {
+        let metadata = resource("13503", "TV", "My Hero Academia Season 3");
+        let relatives = relations("13503", vec![edge("prequel", "12268")], vec![resource("12268", "TV", "My Hero Academia Season 2")]);
+        assert!(SeasonIdentity::from_kitsu(&metadata, Some(&relatives)).unwrap().has_prequel);
+        let movie = resource("49001", "movie", "Kimetsu no Yaiba: Infinity Castle");
+        let identity = SeasonIdentity::from_kitsu(&movie, None).unwrap();
+        assert!(identity.is_movie);
+        assert!(identity.has_prequel);
+    }
+    #[test]
+    fn kitsu_partial_or_foreign_relationships_never_establish_first_part() {
+        let metadata = resource("11469", "TV", "My Hero Academia");
+        assert!(SeasonIdentity::from_kitsu(&metadata, None).unwrap().has_prequel);
+        let empty = relations("11469", vec![], vec![]);
+        let mut partial = empty.clone(); partial["meta"]["count"] = json!(2);
+        let mut paged = empty.clone(); paged["links"]["next"] = json!("https://kitsu.io/next");
+        let foreign = relations("13503", vec![], vec![]);
+        let mut no_count = empty.clone(); no_count.as_object_mut().unwrap().remove("meta");
+        let no_included = relations("11469", vec![edge("sequel", "12268")], vec![]);
+        let mut foreign_source = relations("11469", vec![edge("sequel", "12268")], vec![resource("12268", "TV", "Sequel")]);
+        foreign_source["data"][0]["relationships"]["source"]["data"] = json!({"type":"anime","id":"13503"});
+        for fixture in [json!({}), partial, paged, foreign, no_count, no_included, foreign_source] {
+            assert!(SeasonIdentity::from_kitsu(&metadata, Some(&fixture)).unwrap().has_prequel, "{fixture}");
+        }
+    }
+    #[test]
+    fn kitsu_metadata_requires_anime_owner_titles_and_recognized_format() {
+        for fixture in [
+            json!({"type":"manga","id":"11469","attributes":{"subtype":"TV","canonicalTitle":"My Hero Academia"}}),
+            resource("11469:1", "TV", "My Hero Academia"),
+            resource("11469", "unknown", "My Hero Academia"),
+            resource("11469", "TV", " "),
+        ] {
+            assert!(SeasonIdentity::from_kitsu(&fixture, None).is_err(), "{fixture}");
+        }
     }
 }
