@@ -9,6 +9,8 @@ import {translationSegments,translatedSegment} from './translation';
 import {explicitSeasonNumber,numberSeasonFamily} from './season-number';
 import {confirmedSchedules,type Schedule} from './release-feed';
 import {isAniListUnavailable,releasedCanonicalEpisodes} from './catalog-recovery';
+import {CINEMA_FALLBACK_CATALOG,defaultCinemaHomeCache,fallbackCatalogQuery,FALLBACK_CATALOG_OPTIONS,fallbackDossierCredits,type DossierCredits} from './cinema-fallback';
+export type {DossierCredits} from './cinema-fallback';
 
 export type Anime = {format?:string;id:string;title:string;subtitle:string;description:string;year:number;rating:number;episodes:number;watched?:number;progress?:number;favorite?:boolean;color:string;tags:string[];provider?:string;coverUrl?:string;bannerUrl?:string;latestEpisode?:number;airedAt?:number;confirmedRelease?:boolean;resume?:ProgressEntry;status?:string;seasonNumber?:number;trailer?:{id:string;site:string;thumbnail?:string}|null};
 type BackendAnime={format?:string;id:string;title:string;title_ptbr?:string;cover_url?:string;banner_url?:string;synopsis?:string;genres?:string[];year?:number;total_episodes?:number;provider?:string;available_languages?:string[];latest_episode?:number;aired_at?:number;confirmed_release?:boolean;rating?:number;status?:string;trailer?:{id:string;site:string;thumbnail?:string}|null};
@@ -45,7 +47,96 @@ const progressKey=(anime:Anime,ep:Episode)=>`anipt-progress:${anime.provider}:${
 
 export const api={
   async translateSynopsis(text:string):Promise<string>{return cached('translation:'+text,async()=>{const results:string[]=[];for(const segment of translationSegments(text)){if(isDesktop())results.push(await invoke('translate_synopsis_segment',{text:segment}));else{const url=new URL('https://api.mymemory.translated.net/get');url.searchParams.set('q',segment);url.searchParams.set('langpair','en|pt-BR');const response=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw new Error('O serviço de tradução não respondeu. O original foi preservado.');results.push(translatedSegment(await response.json()))}}return results.join(' ');},86400000)},
-  async metadata(anime:Anime):Promise<Anime>{const id=Number(anime.id.replace('anilist:',''));if(!Number.isFinite(id))return anime;return cached(`metadata:${id}`,async()=>{const data=await anilist<{Media:Media}>(`query Details($id:Int!){Media(id:$id,type:ANIME){${mediaFields}}}`,{id});return fromMedia(data.Media)})},
+  async metadata(anime:Anime):Promise<Anime>{const id=Number(anime.id.replace('anilist:',''));if(!Number.isFinite(id))return anime;return cached(`metadata:${id}`,async()=>{try{const data=await anilist<{Media:Media}>(`query Details($id:Int!){Media(id:$id,type:ANIME){${mediaFields}}}`,{id});return fromMedia(data.Media)}catch(error){if(isDesktop()&&isAniListUnavailable(error))return CINEMA_FALLBACK_CATALOG.find(item=>item.id===anime.id)||anime;throw error}})},
+  async dossierCredits(anime:Anime):Promise<DossierCredits>{
+    const SOURCE_LABELS:Record<string,string>={MANGA:'Mangá',LIGHT_NOVEL:'Light Novel',ORIGINAL:'Obra Original',WEB_NOVEL:'Web Novel',NOVEL:'Novel',VIDEO_GAME:'Video Game',VISUAL_NOVEL:'Visual Novel',MULTIMEDIA_PROJECT:'Projeto Multimídia',COMIC:'Quadrinhos / Manhwa'};
+    const SEASON_LABELS:Record<string,string>={WINTER:'Inverno',SPRING:'Primavera',SUMMER:'Verão',FALL:'Outono'};
+    const STATUS_LABELS:Record<string,string>={FINISHED:'Finalizado',RELEASING:'Em Exibição',NOT_YET_RELEASED:'Em Breve',CANCELLED:'Cancelado',HIATUS:'Em Hiato'};
+    const translateStaffRole=(raw:string):string=>{
+      const r=(raw||'').trim();
+      if(/^original creator$/i.test(r)||/^original story$/i.test(r))return 'Criador Original';
+      if(/^chief director$/i.test(r))return 'Direção Chefe';
+      if(/^director$/i.test(r))return 'Direção Geral';
+      if(/^series composition$/i.test(r))return 'Composição de Série';
+      if(/character design/i.test(r))return 'Design de Personagens';
+      if(/^music$/i.test(r))return 'Trilha Sonora / Música';
+      if(/^art director$/i.test(r))return 'Direção de Arte';
+      if(/^sound director$/i.test(r))return 'Direção de Som';
+      if(/photography/i.test(r))return 'Direção de Fotografia';
+      if(/^action director$/i.test(r))return 'Direção de Ação';
+      if(/animation director/i.test(r))return 'Direção de Animação';
+      if(/^script|screenplay$/i.test(r))return 'Roteiro';
+      if(/theme song/i.test(r))return 'Tema Musical';
+      if(/^producer$/i.test(r))return 'Produção Executiva';
+      return r||'Equipe de Produção';
+    };
+    const match=/^anilist:(\d+)$/.exec(anime.id);
+    const id=match?Number(match[1]):null;
+    const searchQuery=!id?(anime.subtitle||anime.title):null;
+    return cached(`dossier-credits:${anime.id}`,async()=>{
+      try{
+        type RawCredits={Media?:{
+          source?:string;season?:string;seasonYear?:number;duration?:number;status?:string;popularity?:number;favourites?:number;
+          title?:{romaji?:string;native?:string};
+          studios?:{edges?:{isMain?:boolean;node?:{name?:string;isAnimationStudio?:boolean}}[]};
+          characters?:{edges?:{role?:string;node?:{name?:{full?:string};image?:{large?:string;medium?:string}};voiceActors?:{name?:{full?:string};image?:{large?:string;medium?:string}}[]}[]};
+          staff?:{edges?:{role?:string;node?:{name?:{full?:string};image?:{large?:string;medium?:string}}}[]};
+        }};
+        const data=await anilist<RawCredits>(
+          `query DossierCredits($id:Int,$search:String){Media(id:$id,search:$search,type:ANIME){source season seasonYear duration status popularity favourites title{romaji native} studios{edges{isMain node{name isAnimationStudio}}} characters(sort:[ROLE,RELEVANCE,ID],perPage:6){edges{role node{name{full} image{large medium}} voiceActors(language:JAPANESE,sort:[RELEVANCE,ID]){name{full} image{large medium}}}} staff(sort:[RELEVANCE,ID],perPage:10){edges{role node{name{full} image{large medium}}}}}}`,
+          id?{id}:{search:searchQuery}
+        );
+        const m=data?.Media;
+        if(!m)return fallbackDossierCredits(anime);
+        const fb=fallbackDossierCredits(anime);
+        const studioEdges=m.studios?.edges||[];
+        const mainStudios=[...new Set(studioEdges.filter(e=>e.isMain||e.node?.isAnimationStudio).map(e=>e.node?.name||'').filter(Boolean))];
+        const producers=[...new Set(studioEdges.filter(e=>!e.isMain&&!e.node?.isAnimationStudio).map(e=>e.node?.name||'').filter(Boolean))].slice(0,4);
+        const voiceActors=(m.characters?.edges||[]).map(edge=>{
+          const va=edge.voiceActors?.[0];
+          return {
+            characterName:edge.node?.name?.full||'Personagem',
+            characterRole:edge.role==='MAIN'?'Protagonista':edge.role==='SUPPORTING'?'Coadjuvante':'Elenco',
+            characterImage:edge.node?.image?.large||edge.node?.image?.medium||anime.coverUrl||'',
+            vaName:va?.name?.full||'Elenco Japonês',
+            vaLanguage:'Seiyuu (JP)',
+            vaImage:va?.image?.large||va?.image?.medium||edge.node?.image?.large||anime.coverUrl||''
+          };
+        }).slice(0,6);
+        const seenStaff=new Set<string>();
+        const staff:{name:string;role:string;image:string}[]=[];
+        for(const edge of m.staff?.edges||[]){
+          const name=edge.node?.name?.full||'';
+          if(!name||seenStaff.has(name))continue;
+          seenStaff.add(name);
+          staff.push({
+            name,
+            role:translateStaffRole(edge.role||''),
+            image:edge.node?.image?.large||edge.node?.image?.medium||anime.coverUrl||''
+          });
+          if(staff.length>=6)break;
+        }
+        const seasonName=m.season?SEASON_LABELS[m.season]||m.season:'';
+        const seasonYear=m.seasonYear||anime.year||'';
+        return {
+          mainStudios:mainStudios.length?mainStudios:fb.mainStudios,
+          producers:producers.length?producers:fb.producers,
+          source:(m.source&&SOURCE_LABELS[m.source])||fb.source,
+          seasonLabel:[seasonName,seasonYear].filter(Boolean).join(' ')||fb.seasonLabel,
+          durationLabel:m.duration?`${m.duration} min${anime.format==='MOVIE'?'':' / ep.'}`:fb.durationLabel,
+          statusLabel:(m.status&&STATUS_LABELS[m.status])||fb.statusLabel,
+          popularity:m.popularity||fb.popularity,
+          favourites:m.favourites||fb.favourites,
+          nativeTitle:m.title?.native||fb.nativeTitle,
+          romajiTitle:m.title?.romaji||anime.subtitle||fb.romajiTitle,
+          voiceActors:voiceActors.length?voiceActors:fb.voiceActors,
+          staff:staff.length?staff:fb.staff
+        };
+      }catch{
+        return fallbackDossierCredits(anime);
+      }
+    },900000);
+  },
   clearCatalogCache(){cache.clear()},
   async removeProgress(anime:Anime,season?:number,episode?:number):Promise<void>{if(isDesktop())await invoke('remove_progress',{animeId:anime.id,provider:anime.provider||'multi',season:season??null,episode:episode??null});else for(const key of Object.keys(localStorage).filter(k=>k.startsWith('anipt-progress:'))){const entry=readStored<ProgressEntry|null>(key,null);if(entry?.anime_id===anime.id&&entry.provider===(anime.provider||'multi')&&(season===undefined||entry.season===season)&&(episode===undefined||entry.episode===episode))localStorage.removeItem(key)}},
   async allProgress():Promise<ProgressEntry[]>{return isDesktop()?invoke('export_progress'):localProgress()},
@@ -57,23 +148,25 @@ export const api={
   async cacheInfo():Promise<{path:string;bytes:number;active:boolean}>{return isDesktop()?invoke('torrent_cache_info'):{path:'Cache de torrents disponível no app desktop',bytes:0,active:false}},
   async clearTorrentCache():Promise<{bytes:number}>{return invoke('clear_torrent_cache')},
   async dataLocation():Promise<string>{return isDesktop()?invoke('data_location'):'Armazenamento local deste navegador'},
-  async airingAgenda(from:number,to:number):Promise<{anime:Anime;episode:number;airingAt:number}[]>{return cached(`agenda:${from}:${to}`,async()=>{const schedules:{anime:Anime;episode:number;airingAt:number}[]=[];for(let page=1;page<=10;page++){const data=await anilist<{Page:{pageInfo:{hasNextPage:boolean};airingSchedules:{episode:number;airingAt:number;media:Media}[]}}>(`query Agenda($from:Int,$to:Int,$page:Int){Page(page:$page,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:$from,airingAt_lesser:$to,sort:TIME){episode airingAt media{${mediaFields}}}}}`,{from,to,page});schedules.push(...data.Page.airingSchedules.filter(s=>!s.media.isAdult).map(s=>({anime:fromMedia(s.media),episode:s.episode,airingAt:s.airingAt})));if(!data.Page.pageInfo.hasNextPage)break;}return schedules;},120000)},
-  async related(anime:Anime):Promise<Anime[]>{const id=Number(anime.id.replace('anilist:',''));if(!Number.isFinite(id))return [];return cached(`related:${id}`,async()=>{const data=await anilist<{Media:{relations:{edges:{node:Media&{type:string;isAdult:boolean}}[]}}}>(`query Related($id:Int!){Media(id:$id,type:ANIME){relations{edges{node{${mediaFields} type}}}}}`,{id});return data.Media.relations.edges.filter(e=>e.node.type==='ANIME'&&!e.node.isAdult).map(e=>fromMedia(e.node));})},
+  async airingAgenda(from:number,to:number):Promise<{anime:Anime;episode:number;airingAt:number}[]>{return cached(`agenda:${from}:${to}`,async()=>{try{const schedules:{anime:Anime;episode:number;airingAt:number}[]=[];for(let page=1;page<=10;page++){const data=await anilist<{Page:{pageInfo:{hasNextPage:boolean};airingSchedules:{episode:number;airingAt:number;media:Media}[]}}>(`query Agenda($from:Int,$to:Int,$page:Int){Page(page:$page,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:$from,airingAt_lesser:$to,sort:TIME){episode airingAt media{${mediaFields}}}}}`,{from,to,page});schedules.push(...data.Page.airingSchedules.filter(s=>!s.media.isAdult).map(s=>({anime:fromMedia(s.media),episode:s.episode,airingAt:s.airingAt})));if(!data.Page.pageInfo.hasNextPage)break;}return schedules;}catch(error){if(isDesktop()&&isAniListUnavailable(error))return defaultCinemaHomeCache().releases.map((anime,i)=>({anime,episode:anime.latestEpisode||1,airingAt:from+(i*86400)+72000}));throw error}},120000)},
+  async related(anime:Anime):Promise<Anime[]>{const id=Number(anime.id.replace('anilist:',''));if(!Number.isFinite(id))return [];return cached(`related:${id}`,async()=>{try{const data=await anilist<{Media:{relations:{edges:{node:Media&{type:string;isAdult:boolean}}[]}}}>(`query Related($id:Int!){Media(id:$id,type:ANIME){relations{edges{node{${mediaFields} type}}}}}`,{id});return data.Media.relations.edges.filter(e=>e.node.type==='ANIME'&&!e.node.isAdult).map(e=>fromMedia(e.node));}catch(error){if(isDesktop()&&isAniListUnavailable(error))return CINEMA_FALLBACK_CATALOG.filter(item=>item.id!==anime.id).slice(0,6);throw error}})},
   async prepareTorrent(input:string,requestId?:string):Promise<{id:number;files:{index:number;name:string;bytes:number}[]}>{return invoke('prepare_torrent',{input,requestId:requestId??null})},
   async startTorrent(id:number,file:number,requestId?:string):Promise<{url:string;file:string}>{return invoke('start_torrent',{id,file,requestId:requestId??null})},
   async stopTorrent(id:number,requestId?:string):Promise<void>{return invoke('stop_torrent',{id,requestId:requestId??null})},
   async torrentStats(id:number):Promise<{progress_bytes:number;file_progress:number[];total_bytes:number;error?:string;finished:boolean}>{return invoke('torrent_stats',{id})},
-  async search(query=''):Promise<Anime[]>{return cached('search:'+query,async()=>isDesktop()?(await invoke<BackendAnime[]>('search_anime',{query})).map(normalize):(await api.catalog({search:query||'',sort:'POPULARITY_DESC'})).items)},
+  async search(query=''):Promise<Anime[]>{return cached('search:'+query,async()=>{try{return isDesktop()?(await invoke<BackendAnime[]>('search_anime',{query})).map(normalize):(await api.catalog({search:query||'',sort:'POPULARITY_DESC'})).items}catch(error){if(isDesktop()&&isAniListUnavailable(error))return fallbackCatalogQuery({search:query||'',sort:'POPULARITY_DESC'}).items;throw error}})},
   async catalog(filters:CatalogFilters):Promise<{items:Anime[];hasNext:boolean;page:number;total:number}>{
-    return cached('catalog:'+JSON.stringify(filters),async()=>{const data=await anilist<{Page:{media:Media[];pageInfo:{currentPage:number;hasNextPage:boolean;total:number}}}>(catalogQuery,filters);return {items:data.Page.media.map(fromMedia),hasNext:data.Page.pageInfo.hasNextPage,page:data.Page.pageInfo.currentPage,total:data.Page.pageInfo.total}});
+    return cached('catalog:'+JSON.stringify(filters),async()=>{try{const data=await anilist<{Page:{media:Media[];pageInfo:{currentPage:number;hasNextPage:boolean;total:number}}}>(catalogQuery,filters);return {items:data.Page.media.map(fromMedia),hasNext:data.Page.pageInfo.hasNextPage,page:data.Page.pageInfo.currentPage,total:data.Page.pageInfo.total}}catch(error){if(isDesktop()&&isAniListUnavailable(error))return fallbackCatalogQuery(filters);throw error}});
   },
-  async catalogOptions():Promise<CatalogOptions>{return cached('filter-options',()=>anilist<CatalogOptions>(optionsQuery),86400000)},
-  async releasesPage(page=1,cutoff=Math.floor(Date.now()/1000)):Promise<{items:Anime[];hasNext:boolean;page:number}>{return cached(`releases:${page}:${Math.floor(cutoff/120)}`,async()=>{const data=await anilist<{Page:{pageInfo:{currentPage:number;hasNextPage:boolean};airingSchedules:Schedule<Media>[]}}>(`query Releases($to:Int,$page:Int){Page(page:$page,perPage:50){pageInfo{currentPage hasNextPage} airingSchedules(airingAt_lesser:$to,sort:TIME_DESC){episode airingAt media{${mediaFields}}}}}`,{to:cutoff+1,page});return {items:confirmedSchedules(data.Page.airingSchedules,cutoff).map(s=>({...fromMedia(s.media),latestEpisode:s.episode,airedAt:s.airingAt,confirmedRelease:true})),hasNext:data.Page.pageInfo.hasNextPage,page:data.Page.pageInfo.currentPage};},120000)},
+  async catalogOptions():Promise<CatalogOptions>{return cached('filter-options',async()=>{try{return await anilist<CatalogOptions>(optionsQuery)}catch(error){if(isDesktop()&&isAniListUnavailable(error))return FALLBACK_CATALOG_OPTIONS;throw error}},86400000)},
+  async releasesPage(page=1,cutoff=Math.floor(Date.now()/1000)):Promise<{items:Anime[];hasNext:boolean;page:number}>{return cached(`releases:${page}:${Math.floor(cutoff/120)}`,async()=>{try{const data=await anilist<{Page:{pageInfo:{currentPage:number;hasNextPage:boolean};airingSchedules:Schedule<Media>[]}}>(`query Releases($to:Int,$page:Int){Page(page:$page,perPage:50){pageInfo{currentPage hasNextPage} airingSchedules(airingAt_lesser:$to,sort:TIME_DESC){episode airingAt media{${mediaFields}}}}}`,{to:cutoff+1,page});return {items:confirmedSchedules(data.Page.airingSchedules,cutoff).map(s=>({...fromMedia(s.media),latestEpisode:s.episode,airedAt:s.airingAt,confirmedRelease:true})),hasNext:data.Page.pageInfo.hasNextPage,page:data.Page.pageInfo.currentPage};}catch(error){if(isDesktop()&&isAniListUnavailable(error))return {items:defaultCinemaHomeCache().releases,hasNext:false,page:1};throw error}},120000)},
   async recentReleases():Promise<Anime[]>{return (await api.releasesPage()).items},
   async homeFeeds():Promise<{trending:Anime[];popular:Anime[];recent:Anime[]}>{return cached('home-feeds',async()=>{
-    if(isDesktop()){const data=await invoke<{trending:BackendAnime[];popular:BackendAnime[];recent:BackendAnime[]}>('anilist_home');return {trending:data.trending.map(normalize),popular:data.popular.map(normalize),recent:data.recent.map(normalize)}}
-    const data=await anilist<{trending:{media:Media[]};popular:{media:Media[]};recent:{media:Media[]}}>(`query Home{trending:Page(perPage:24){media(type:ANIME,isAdult:false,sort:TRENDING_DESC){${mediaFields}}}popular:Page(perPage:24){media(type:ANIME,isAdult:false,sort:POPULARITY_DESC){${mediaFields}}}recent:Page(perPage:24){media(type:ANIME,isAdult:false,sort:ID_DESC){${mediaFields}}}}`);
-    return {trending:data.trending.media.map(fromMedia),popular:data.popular.media.map(fromMedia),recent:data.recent.media.map(fromMedia)};
+    try{
+      if(isDesktop()){const data=await invoke<{trending:BackendAnime[];popular:BackendAnime[];recent:BackendAnime[]}>('anilist_home');return {trending:data.trending.map(normalize),popular:data.popular.map(normalize),recent:data.recent.map(normalize)}}
+      const data=await anilist<{trending:{media:Media[]};popular:{media:Media[]};recent:{media:Media[]}}>(`query Home{trending:Page(perPage:24){media(type:ANIME,isAdult:false,sort:TRENDING_DESC){${mediaFields}}}popular:Page(perPage:24){media(type:ANIME,isAdult:false,sort:POPULARITY_DESC){${mediaFields}}}recent:Page(perPage:24){media(type:ANIME,isAdult:false,sort:ID_DESC){${mediaFields}}}}`);
+      return {trending:data.trending.media.map(fromMedia),popular:data.popular.media.map(fromMedia),recent:data.recent.media.map(fromMedia)};
+    }catch(error){if(isDesktop()&&isAniListUnavailable(error))return defaultCinemaHomeCache().feeds;throw error}
   })},
   async favorites():Promise<Anime[]>{const entries=isDesktop()?await invoke<{anime_id:string;anime_title:string;provider:string;cover_url?:string;synopsis?:string}[]>('list_favorites'):readStored('anipt-favorites',[]);return entries.map((f:{anime_id:string;anime_title:string;provider:string;cover_url?:string;synopsis?:string})=>({...normalize({id:f.anime_id,title:f.anime_title,provider:f.provider,cover_url:f.cover_url,synopsis:f.synopsis}),favorite:true}))},
   async history():Promise<Anime[]>{return (isDesktop()?await invoke<ProgressEntry[]>('list_history',{limit:100}):localProgress().sort((a,b)=>(b.watched_at||'').localeCompare(a.watched_at||''))).map(historyAnime)},

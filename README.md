@@ -96,10 +96,10 @@ flowchart LR
 
 ## Instalar e experimentar
 
-Versão desktop disponível: **0.3.12**, para **Windows 64 bits**.
+Versão desktop disponível: **0.3.12 · Cinema OS**, para **Windows 64 bits**.
 
-- **[Instalador Windows](http://173.212.251.120:8085/downloads/AniBR-0.3.12-Setup.exe)** — instalação assistida.
-- **[Versão portátil ZIP](http://173.212.251.120:8085/downloads/AniBR-0.3.12-Portable.zip)** — extraia todo o ZIP, entre na pasta `Portable` e execute `AniBR.exe`.
+- **[Instalador Windows](http://173.212.251.120:8085/downloads/AniBR-Cinema-OS-0.3.12-Setup.exe)** — instalação assistida.
+- **[Versão portátil ZIP](http://173.212.251.120:8085/downloads/AniBR-Cinema-OS-0.3.12-Portable.zip)** — extraia todo o ZIP, entre na pasta `Portable` e execute `AniBR.exe`.
 - **[SHA-256 dos arquivos](http://173.212.251.120:8085/downloads/SHA256SUMS.txt)** — conferência dos downloads.
 
 Ambas as versões utilizam WebView2 e os dados locais do perfil do Windows. O portátil dispensa a instalação do aplicativo, mas seus dados não ficam isolados dentro do ZIP.
@@ -193,3 +193,8 @@ O player de legendas utiliza JASSUB/libass e matroska-subtitles, com licenças p
 [Conhecer a apresentação](http://173.212.251.120:8085/) · [Código e decisões técnicas](https://github.com/AngeLZinS2/AniPT) · [Texto para LinkedIn](docs/LINKEDIN.md)
 
 A0.3.12 mantém a reprodução durante indisponibilidade do AniList usando vínculos explícitos AniList/Kitsu, metadados canônicos e conversão de episódio verificada. Listas recuperadas exigem data de lançamento passada. O catálogo/agenda continuam com seus dados salvos enquanto o AniList não retorna; não são inventados lançamentos nem temporadas por similaridade. HTTP403/429/5xx e falhas de rede têm controle compartilhado de consultas. Testes reais foram executados com a API AniList desativada, incluindo Boku T1/T3 e filmes.
+
+
+### Cinema OS — edição visual 0.3.12
+
+Interface criada no Antigravity e integrada à base desktop: navegação lateral, temas, destaque com artes e miniaturas, dossiê das obras e perfil local. Mantém CLI e backend de reprodução da 0.3.12. Build Windows (NSIS/MSI) e 131 testes frontend aprovados. Downloads Cinema OS possuem nomes próprios; pacotes anteriores continuam disponíveis.

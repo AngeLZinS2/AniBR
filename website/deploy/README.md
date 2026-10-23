@@ -13,7 +13,7 @@ Os instaladores não são versionados no Git. Antes de publicar a partir de um c
 ```powershell
 $downloads = 'website/dist/downloads'
 $publicBase = 'http://173.212.251.120:8085/downloads'
-$files = @('AniBR-0.3.12-Setup.exe', 'AniBR-0.3.12-Portable.zip')
+$files = @('AniBR-Cinema-OS-0.3.12-Setup.exe', 'AniBR-Cinema-OS-0.3.12-Portable.zip')
 foreach ($file in $files) {
     Invoke-WebRequest "$publicBase/$file" -OutFile "$downloads/$file"
 }

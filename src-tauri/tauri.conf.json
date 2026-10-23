@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "AniBR",
-        "width": 1180,
-        "height": 760,
+        "title": "AniBR — Cinema OS",
+        "width": 1360,
+        "height": 840,
         "minWidth": 800,
         "minHeight": 560
       }
