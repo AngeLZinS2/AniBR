@@ -1,0 +1,13 @@
+{
+  "name": "anipt-desktop",
+  "private": true,
+  "version": "0.3.12",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:frontend": "npm --prefix frontend run build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.8.4"
+  }
+}

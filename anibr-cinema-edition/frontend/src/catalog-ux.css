@@ -1,0 +1,23 @@
+/* Staged filters and applied results share one clear status, without hiding pending edits. */
+.applied-filters{display:grid;gap:10px;margin:0 0 20px;padding-bottom:18px;border-bottom:1px solid #ffffff15}
+.applied-filters-heading{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.applied-filters-heading strong{font-size:13px;color:#eee7fb}
+.applied-filters-heading span,.applied-filters-empty{font-size:12px;color:#b9b0c9;margin:0}
+.applied-filter-list{display:flex;gap:8px;flex-wrap:wrap;max-width:100%}
+.applied-filter-list:empty{display:none}
+.anilist-filters .applied-filter-chip,.anilist-filters .filter-selection-chip{border:1px solid #b292f64d;border-radius:99px;background:#8955ff20;color:#e5d6ff;font:inherit;font-size:12px;line-height:1.4;padding:7px 11px;min-height:34px;max-width:100%;overflow-wrap:anywhere;cursor:pointer;text-align:left}
+.anilist-filters .applied-filter-chip:hover,.anilist-filters .filter-selection-chip:hover{background:#8955ff40;border-color:#b292f6}
+.anilist-filters .filter-selection-chip{font-size:11px;padding:4px 8px;min-height:28px}
+.anilist-filters .filter-chips{max-height:76px}
+.anilist-filters .multi-selection-note,.anilist-filters .multi-no-options{margin:10px 0 0;font-size:11px;line-height:1.5;color:#bcb0ce}
+.anilist-filters .multi-no-options{padding:12px;text-align:center}
+.anilist-filters .multi-bottom{flex-wrap:wrap;gap:8px}
+.anilist-filters .multi-bottom button{min-height:36px}
+.anilist-filters .multi-bottom button:disabled{opacity:.45;cursor:default}
+.anilist-filters .filter-actions small{font-size:12px;line-height:1.5;max-width:48ch;color:#beb2ce}
+.anilist-filters[data-filters-pending="true"] .filter-actions{border-top-color:#b292f666}
+.anilist-filters[data-filters-pending="true"] .catalog-filter-status{color:#e2c4ff}
+.anilist-filters .filter-actions button:disabled{opacity:.5;cursor:default}
+.anilist-filters button:focus-visible,.anilist-filters summary:focus-visible{outline:2px solid #c7a7ff;outline-offset:3px}
+.catalog-grid .empty [data-catalog-reset]{margin-top:12px;min-height:42px}
+@media(max-width:600px){.applied-filters-heading{display:grid;gap:5px}.anilist-filters .filter-actions{align-items:stretch}.anilist-filters .filter-actions small{width:100%;max-width:none}.anilist-filters .filter-actions button{flex:1;min-height:44px}.anilist-filters .applied-filter-chip{min-height:38px}.anilist-filters .multi-bottom button{min-height:40px}}

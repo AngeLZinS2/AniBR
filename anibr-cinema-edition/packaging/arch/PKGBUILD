@@ -1,0 +1,139 @@
+# Maintainer: AniBR contributors <https://github.com/AngeLZinS2/AniPT>
+
+pkgname=anibr-cinema-os
+pkgver=0.3.12
+pkgrel=1
+pkgdesc="AniBR: desktop anime catalog, player, and torrent streamer (Tauri v2)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/AngeLZinS2/AniPT"
+license=('MIT')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'libayatana-appindicator'
+  'librsvg'
+  'openssl'
+  'gst-plugins-base'
+  'gst-plugins-good'
+)
+optdepends=(
+  'mpv: external native media player integration'
+  'vlc: alternative external media player integration'
+  'gst-plugins-bad: additional GStreamer video codecs'
+  'gst-plugins-ugly: additional GStreamer video codecs'
+  'gst-libav: FFmpeg-based GStreamer decoding'
+)
+makedepends=(
+  'rust'
+  'cargo'
+  'nodejs'
+  'npm'
+  'git'
+  'pkgconf'
+)
+provides=('anibr' 'anipt')
+conflicts=('anibr-cinema-os-bin' 'anibr-cinema-os-git')
+options=('!lto' '!debug')
+source=('anibr-cinema-os.desktop')
+sha256sums=('SKIP')
+
+prepare() {
+  local src_app=""
+  local src_license=""
+
+  if [[ -n "${ANIBR_SRC_DIR:-}" && -f "${ANIBR_SRC_DIR}/src-tauri/Cargo.toml" ]]; then
+    src_app="${ANIBR_SRC_DIR}"
+    if [[ -f "${ANIBR_SRC_DIR}/../LICENSE" ]]; then
+      src_license="${ANIBR_SRC_DIR}/../LICENSE"
+    fi
+  elif [[ -f "${startdir}/../../src-tauri/Cargo.toml" ]]; then
+    src_app="$(cd "${startdir}/../.." && pwd)"
+    if [[ -f "${startdir}/../../../LICENSE" ]]; then
+      src_license="$(cd "${startdir}/../../.." && pwd)/LICENSE"
+    fi
+  fi
+
+  rm -rf "${srcdir}/${pkgname}-${pkgver}"
+
+  if [[ -n "${src_app}" ]]; then
+    mkdir -p "${srcdir}/${pkgname}-${pkgver}/anibr-cinema-edition"
+    tar -C "${src_app}" \
+      --exclude='./node_modules' \
+      --exclude='./frontend/node_modules' \
+      --exclude='./frontend/dist' \
+      --exclude='./src-tauri/target' \
+      --exclude='./release' \
+      --exclude='./packaging/arch/src' \
+      --exclude='./packaging/arch/pkg' \
+      --exclude='./packaging/arch/*.pkg.tar.*' \
+      -cf - . | tar -C "${srcdir}/${pkgname}-${pkgver}/anibr-cinema-edition" -xf -
+
+    if [[ -n "${src_license}" && -f "${src_license}" ]]; then
+      install -Dm644 "${src_license}" "${srcdir}/${pkgname}-${pkgver}/LICENSE"
+    fi
+  else
+    git clone --depth 1 --branch "v${pkgver}" "${url}.git" "${srcdir}/${pkgname}-${pkgver}" \
+      || git clone --depth 1 "${url}.git" "${srcdir}/${pkgname}-${pkgver}"
+  fi
+}
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}/anibr-cinema-edition"
+
+  export CARGO_HOME="${CARGO_HOME:-${srcdir}/cargo-home}"
+  unset CARGO_TARGET_DIR
+
+  if [[ -f package-lock.json ]]; then
+    npm ci --no-audit --no-fund
+  else
+    npm install --no-audit --no-fund
+  fi
+
+  if [[ -f frontend/package-lock.json ]]; then
+    npm --prefix frontend ci --no-audit --no-fund
+  else
+    npm --prefix frontend install --no-audit --no-fund
+  fi
+
+  npx tauri build --no-bundle
+}
+
+package() {
+  local app_root="${srcdir}/${pkgname}-${pkgver}/anibr-cinema-edition"
+  cd "${app_root}"
+
+  # Binary (Cargo.toml [[bin]] name = "anipt", productName = "AniBR")
+  install -Dm755 "src-tauri/target/release/anipt" "${pkgdir}/usr/bin/anipt"
+  ln -s "anipt" "${pkgdir}/usr/bin/anibr"
+
+  # Desktop entry
+  install -Dm644 "${srcdir}/anibr-cinema-os.desktop" \
+    "${pkgdir}/usr/share/applications/anibr-cinema-os.desktop"
+
+  # Freedesktop hicolor icons
+  install -Dm644 "src-tauri/icons/32x32.png" \
+    "${pkgdir}/usr/share/icons/hicolor/32x32/apps/anibr-cinema-os.png"
+  install -Dm644 "src-tauri/icons/64x64.png" \
+    "${pkgdir}/usr/share/icons/hicolor/64x64/apps/anibr-cinema-os.png"
+  install -Dm644 "src-tauri/icons/128x128.png" \
+    "${pkgdir}/usr/share/icons/hicolor/128x128/apps/anibr-cinema-os.png"
+  install -Dm644 "src-tauri/icons/128x128@2x.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/anibr-cinema-os.png"
+  install -Dm644 "src-tauri/icons/icon.png" \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/anibr-cinema-os.png"
+
+  # Licenses (Arch standard location + Tauri v2 Linux resource directory)
+  if [[ -f "${srcdir}/${pkgname}-${pkgver}/LICENSE" ]]; then
+    install -Dm644 "${srcdir}/${pkgname}-${pkgver}/LICENSE" \
+      "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  fi
+
+  if [[ -d "frontend/public/licenses" ]]; then
+    install -dm755 "${pkgdir}/usr/share/licenses/${pkgname}/third-party"
+    install -dm755 "${pkgdir}/usr/lib/AniBR/licenses"
+    find "frontend/public/licenses" -maxdepth 1 -type f -exec \
+      install -Dm644 {} "${pkgdir}/usr/share/licenses/${pkgname}/third-party/" \;
+    find "frontend/public/licenses" -maxdepth 1 -type f -exec \
+      install -Dm644 {} "${pkgdir}/usr/lib/AniBR/licenses/" \;
+  fi
+}

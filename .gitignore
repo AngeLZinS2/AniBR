@@ -20,6 +20,7 @@ bin/
 *.yml
 !config/config.yaml.example
 !website/deploy/compose.yaml
+!.github/workflows/*.yml
 local_config.yaml
 scratch.go
 
@@ -42,6 +43,13 @@ node_modules/
 frontend/node_modules/
 frontend/dist/
 src-tauri/target/
+anibr-cinema-edition/node_modules/
+anibr-cinema-edition/frontend/node_modules/
+anibr-cinema-edition/frontend/dist/
+anibr-cinema-edition/src-tauri/target/
+anibr-cinema-edition/src-tauri/gen/
+anibr-cinema-edition/release/
+anibr-cinema-edition/release-artifacts/
 
 # Local media preparation tools and source downloads
 .tools/

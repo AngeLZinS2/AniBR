@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AniBR
+GenericName=Anime Desktop Player
+GenericName[pt_BR]=Player e Catálogo de Animes
+Comment=AniBR desktop client for watching and organizing anime
+Comment[pt_BR]=AniBR: catálogo e player desktop para animes
+Exec=/usr/bin/anipt %u
+Icon=anibr-cinema-os
+Terminal=false
+Categories=AudioVideo;Video;Player;Network;
+Keywords=anime;video;player;cinema;anibr;streaming;torrent;
+StartupNotify=true
+StartupWMClass=anipt

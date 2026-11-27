@@ -1,0 +1,403 @@
+name: Build AniBR
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Create or update a GitHub Release with all built artifacts"
+        type: boolean
+        required: false
+        default: false
+      release_tag:
+        description: "Release tag (used when create_release is true, e.g. v0.3.12)"
+        type: string
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+  release:
+    types:
+      - published
+
+concurrency:
+  group: build-cinema-os-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_DIR: anibr-cinema-edition
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-macos:
+    name: macOS (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Both Apple Silicon and Intel targets build cleanly on macos-14 via Xcode universal SDK,
+          # avoiding deprecated macos-13 Intel runner images.
+          - name: apple-silicon
+            os: macos-14
+            target: aarch64-apple-darwin
+          - name: intel
+            os: macos-14
+            target: x86_64-apple-darwin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            anibr-cinema-edition/package-lock.json
+            anibr-cinema-edition/frontend/package-lock.json
+
+      - name: Setup Rust toolchain (${{ matrix.target }})
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: anibr-cinema-edition/src-tauri -> target
+          key: ${{ matrix.target }}
+
+      - name: Install npm dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Build Tauri v2 macOS bundles (.dmg and .app)
+        working-directory: ${{ env.APP_DIR }}
+        run: npx tauri build --target "${{ matrix.target }}" --bundles dmg,app
+
+      - name: Collect macOS release artifacts
+        working-directory: ${{ env.APP_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(node -p "require('./package.json').version")"
+          BUNDLE_DIR="src-tauri/target/${{ matrix.target }}/release/bundle"
+          OUT_DIR="release-artifacts"
+          mkdir -p "${OUT_DIR}"
+
+          found_dmg=0
+          for f in "${BUNDLE_DIR}/dmg/"*.dmg; do
+            if [[ -f "$f" ]]; then
+              cp -f "$f" "${OUT_DIR}/AniBR-v${APP_VERSION}-macos-${{ matrix.name }}.dmg"
+              found_dmg=$((found_dmg + 1))
+            fi
+          done
+
+          found_app=0
+          for app in "${BUNDLE_DIR}/macos/"*.app; do
+            if [[ -d "$app" ]]; then
+              tar -C "${BUNDLE_DIR}/macos" -czf \
+                "${OUT_DIR}/AniBR-v${APP_VERSION}-macos-${{ matrix.name }}.app.tar.gz" \
+                "$(basename "$app")"
+              found_app=$((found_app + 1))
+            fi
+          done
+
+          ls -lh "${OUT_DIR}"
+          if [[ "${found_dmg}" -eq 0 && "${found_app}" -eq 0 ]]; then
+            echo "No macOS .dmg or .app bundles were produced." >&2
+            exit 1
+          fi
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: anibr-macos-${{ matrix.name }}
+          path: anibr-cinema-edition/release-artifacts/*
+          if-no-files-found: error
+
+  build-linux-deb-rpm-appimage:
+    name: Linux (.deb, .rpm, .AppImage)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tauri v2 Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            pkg-config \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            libfuse2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            anibr-cinema-edition/package-lock.json
+            anibr-cinema-edition/frontend/package-lock.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: anibr-cinema-edition/src-tauri -> target
+
+      - name: Install npm dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Build Tauri v2 Linux bundles (.deb, .rpm, .AppImage)
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npx tauri build --bundles deb,rpm,appimage
+
+      - name: Collect Linux release artifacts
+        working-directory: ${{ env.APP_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE_DIR="src-tauri/target/release/bundle"
+          OUT_DIR="release-artifacts"
+          mkdir -p "${OUT_DIR}"
+
+          find "${BUNDLE_DIR}/deb" -maxdepth 1 -type f -name '*.deb' -exec cp -f {} "${OUT_DIR}/" \;
+          find "${BUNDLE_DIR}/rpm" -maxdepth 1 -type f -name '*.rpm' -exec cp -f {} "${OUT_DIR}/" \;
+          find "${BUNDLE_DIR}/appimage" -maxdepth 1 -type f -name '*.AppImage' -exec cp -f {} "${OUT_DIR}/" \;
+
+          ls -lh "${OUT_DIR}"
+          for ext in deb rpm AppImage; do
+            if ! compgen -G "${OUT_DIR}/*.${ext}" >/dev/null; then
+              echo "Expected .${ext} bundle was not produced." >&2
+              exit 1
+            fi
+          done
+
+      - name: Upload Linux (.deb, .rpm, .AppImage) artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: anibr-linux-deb-rpm-appimage
+          path: anibr-cinema-edition/release-artifacts/*
+          if-no-files-found: error
+
+  build-linux-arch:
+    name: Linux Arch (.pkg.tar.zst)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install Arch Linux build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel \
+            git \
+            rust \
+            nodejs \
+            npm \
+            webkit2gtk-4.1 \
+            gtk3 \
+            libayatana-appindicator \
+            librsvg \
+            openssl \
+            gst-plugins-base \
+            gst-plugins-good \
+            pkgconf \
+            patchelf \
+            tar
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Arch Linux package via makepkg (non-root builder)
+        shell: bash
+        run: |
+          set -euo pipefail
+          id -u builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
+
+          BUILD_ROOT="/tmp/anibr-arch-build"
+          rm -rf "${BUILD_ROOT}"
+          mkdir -p "${BUILD_ROOT}/src-repo" "${BUILD_ROOT}/pkg"
+
+          cp -a "${GITHUB_WORKSPACE}/anibr-cinema-edition" "${BUILD_ROOT}/src-repo/anibr-cinema-edition"
+          if [[ -f "${GITHUB_WORKSPACE}/LICENSE" ]]; then
+            cp -f "${GITHUB_WORKSPACE}/LICENSE" "${BUILD_ROOT}/src-repo/LICENSE"
+          fi
+          cp -f "${GITHUB_WORKSPACE}/anibr-cinema-edition/packaging/arch/PKGBUILD" "${BUILD_ROOT}/pkg/PKGBUILD"
+          cp -f "${GITHUB_WORKSPACE}/anibr-cinema-edition/packaging/arch/anibr-cinema-os.desktop" "${BUILD_ROOT}/pkg/anibr-cinema-os.desktop"
+          chown -R builder:builder "${BUILD_ROOT}"
+
+          su - builder -c "cd '${BUILD_ROOT}/pkg' && ANIBR_SRC_DIR='${BUILD_ROOT}/src-repo/anibr-cinema-edition' makepkg -f --noconfirm"
+
+          OUT_DIR="${GITHUB_WORKSPACE}/anibr-cinema-edition/release-artifacts"
+          mkdir -p "${OUT_DIR}"
+          find "${BUILD_ROOT}/pkg" -maxdepth 1 -type f -name '*.pkg.tar.*' -exec cp -f {} "${OUT_DIR}/" \;
+
+          ls -lh "${OUT_DIR}"
+          if ! compgen -G "${OUT_DIR}/*.pkg.tar.*" >/dev/null; then
+            echo "No Arch Linux .pkg.tar.* package was produced." >&2
+            exit 1
+          fi
+
+      - name: Upload Arch Linux package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: anibr-linux-arch
+          path: anibr-cinema-edition/release-artifacts/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Windows (.exe, .msi, portable)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            anibr-cinema-edition/package-lock.json
+            anibr-cinema-edition/frontend/package-lock.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: anibr-cinema-edition/src-tauri -> target
+
+      - name: Install npm dependencies
+        working-directory: ${{ env.APP_DIR }}
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Build Tauri v2 Windows bundles (NSIS + MSI)
+        working-directory: ${{ env.APP_DIR }}
+        shell: pwsh
+        run: npx tauri build --bundles nsis,msi
+
+      - name: Collect Windows installers and portable build
+        working-directory: ${{ env.APP_DIR }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $bundleRoot = "src-tauri/target/release/bundle"
+          $outDir = "release-artifacts"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          Get-ChildItem -Path "$bundleRoot/nsis" -Filter "*.exe" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName -Destination $outDir -Force
+          }
+          Get-ChildItem -Path "$bundleRoot/msi" -Filter "*.msi" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName -Destination $outDir -Force
+          }
+
+          $portableBin = "src-tauri/target/release/anipt.exe"
+          if (-not (Test-Path $portableBin)) {
+            throw "Portable binary not found at $portableBin"
+          }
+
+          $portableExe = Join-Path $outDir "AniBR-v$version-windows-x64-portable.exe"
+          Copy-Item $portableBin -Destination $portableExe -Force
+
+          $stageDir = Join-Path $env:RUNNER_TEMP "anibr-portable-stage"
+          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item $portableBin -Destination (Join-Path $stageDir "AniBR.exe") -Force
+          if (Test-Path "frontend/public/licenses") {
+            Copy-Item "frontend/public/licenses" -Destination (Join-Path $stageDir "licenses") -Recurse -Force
+          }
+          $portableZip = Join-Path $outDir "AniBR-v$version-windows-x64-portable.zip"
+          Compress-Archive -Path "$stageDir/*" -DestinationPath $portableZip -Force
+
+          Get-ChildItem $outDir | Format-Table Name, Length -AutoSize
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: anibr-windows-x64
+          path: anibr-cinema-edition/release-artifacts/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - build-macos
+      - build-linux-deb-rpm-appimage
+      - build-linux-arch
+      - build-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.event_name == 'release' ||
+      (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-dist
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: release-dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -lh
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt ./SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            if [[ -z "${{ inputs.release_tag }}" ]]; then
+              echo "release_tag input is required when create_release=true on workflow_dispatch." >&2
+              exit 1
+            fi
+            echo "name=${{ inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Attach artifacts to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: AniBR ${{ steps.tag.outputs.name }}
+          generate_release_notes: true
+          files: release-dist/*

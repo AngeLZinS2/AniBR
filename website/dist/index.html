@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0c0b10">
-  <meta name="description" content="Descubra animes, organize sua lista e encontre seu próximo episódio. Conheça o AniBR, um app desktop em português, com seus dados pessoais salvos localmente.">
+  <meta name="theme-color" content="#06060d">
+  <meta name="description" content="Descubra animes, organize sua lista e viva uma experiência cinema desktop em português. Conheça o AniBR para Windows, macOS e Linux, com seus dados pessoais salvos localmente.">
   <meta property="og:title" content="AniBR — Seu próximo anime começa aqui">
-  <meta property="og:description" content="Um universo de histórias. Um app do seu jeito. Conheça o AniBR para Windows.">
+  <meta property="og:description" content="Um universo de histórias em uma interface cinema japonesa. AniBR para Windows, macOS e Linux.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/catalog.jpg">
   <title>AniBR — Seu próximo anime começa aqui</title>
@@ -16,82 +16,808 @@
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
-  <header class="site-header wrap">
-    <a class="brand" href="#inicio" aria-label="AniBR, início"><img src="assets/anibr-icon.png" alt="" width="40" height="40"><span>AniBR<span class="brand-dot">.</span></span></a>
-    <nav aria-label="Navegação principal"><a href="#experiencia">A experiência</a><a href="#recursos">Recursos</a><a href="#fontes">Como adicionar fontes</a><a href="#perguntas">Perguntas</a></nav>
-    <a class="header-download" href="#download">Para Windows <span aria-hidden="true">↗</span></a>
+
+  <!-- Katana Scroll Progress Blade -->
+  <div class="katana-progress" aria-hidden="true">
+    <div class="katana-blade" id="katana-blade"></div>
+  </div>
+
+  <!-- Glassmorphism Sticky Header -->
+  <header class="site-header" id="topo">
+    <div class="wrap header-inner">
+      <a class="brand" href="#inicio" aria-label="AniBR, início">
+        <span class="brand-icon-wrap">
+          <img src="assets/anibr-icon.png" alt="" width="38" height="38">
+        </span>
+        <span class="brand-name">AniBR<span class="brand-dot">.</span></span>
+        <span class="hanko-seal hanko-mini" aria-hidden="true" title="Cinema">映</span>
+      </a>
+
+      <nav class="site-nav" id="primary-nav" aria-label="Navegação principal">
+        <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
+        <a href="#demo" data-section="demo">Experiência</a>
+        <a href="#recursos" data-section="recursos">Recursos</a>
+        <a href="#download" data-section="download">Download</a>
+        <a href="#fontes" data-section="fontes">Fontes</a>
+        <a href="#faq" data-section="faq">FAQ</a>
+      </nav>
+
+      <div class="header-right">
+        <a class="header-download magnetic" href="#download">
+          <span>Baixar Multi-OS</span>
+          <span class="arrow" aria-hidden="true">↗</span>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="mobile-drawer">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer" hidden>
+      <div class="wrap mobile-drawer-inner">
+        <a href="#demo">Experiência &amp; Demo</a>
+        <a href="#recursos">Recursos &amp; Galeria</a>
+        <a href="#download">Central de Downloads</a>
+        <a href="#fontes">Como adicionar fontes</a>
+        <a href="#faq">Perguntas frequentes</a>
+      </div>
+    </div>
   </header>
+
   <main id="conteudo">
-    <section class="hero wrap" id="inicio">
-      <div class="hero-orbit" aria-hidden="true"></div>
-      <p class="eyebrow"><span class="status-light" aria-hidden="true"></span> FEITO PARA QUEM AMA ANIME</p>
-      <h1>Seu próximo anime<br><span>começa aqui.</span></h1>
-      <p class="hero-copy">Novas histórias para descobrir.<br>Suas favoritas, sempre por perto. Tudo no seu ritmo.</p>
-      <div class="hero-actions"><a class="button primary" href="#experiencia"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></svg>Conheça o AniBR</a><a class="button secondary" href="#download">Baixar para Windows <span aria-hidden="true">↓</span></a></div>
-      <p class="hero-note">Em português. Sem conta obrigatória. Do seu jeito.</p>
-      <div class="demo-window" id="experiencia">
-        <div class="window-chrome"><span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>AniBR · uma nova história</span><span class="chrome-platform">DESKTOP</span></div>
+    <!-- HERO: 3D JAPANESE ANIME CINEMA STAGE -->
+    <section class="hero" id="inicio" aria-labelledby="hero-title">
+      <div class="hero-stage-bg" aria-hidden="true">
+        <canvas id="hero-3d-canvas" class="hero-3d-canvas"></canvas>
+        <div class="anime-speedlines"></div>
+        <div class="hero-vignette"></div>
+      </div>
+
+      <div class="jp-watermark jp-watermark-left" aria-hidden="true">アニメ・シネマ</div>
+      <div class="jp-watermark jp-watermark-right" aria-hidden="true">次世代体験</div>
+
+      <div class="wrap hero-grid">
+        <div class="hero-content">
+          <div class="hero-eyebrow-row reveal">
+            <span class="eyebrow-pill">
+              <span class="status-light" aria-hidden="true"></span>
+              <span>FEITO PARA QUEM AMA ANIME</span>
+            </span>
+            <span class="jp-tag" aria-hidden="true">物語の始まり</span>
+          </div>
+
+          <h1 id="hero-title" class="hero-title reveal" data-delay="1">
+            Seu próximo anime<br>
+            <span class="title-gradient">começa aqui.</span>
+          </h1>
+
+          <p class="hero-copy reveal" data-delay="2">
+            Novas histórias para descobrir em um palco desktop com alma de cinema japonês.
+            Suas séries favoritas, progresso local e reprodução fluida — tudo no seu ritmo, em <strong>Windows, macOS e Linux</strong>.
+          </p>
+
+          <div class="hero-actions reveal" data-delay="3">
+            <a class="button primary magnetic" href="#demo">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></svg>
+              <span>Conheça o AniBR</span>
+            </a>
+            <a class="button secondary magnetic" href="#download">
+              <span>Baixar Multi-OS</span>
+              <span class="btn-arrow" aria-hidden="true">↓</span>
+            </a>
+          </div>
+
+          <ul class="hero-trust reveal" data-delay="4" aria-label="Destaques do AniBR">
+            <li><span class="trust-dot dot-sakura" aria-hidden="true"></span>100% em Português</li>
+            <li><span class="trust-dot dot-violet" aria-hidden="true"></span>Sem conta obrigatória</li>
+            <li><span class="trust-dot dot-cyan" aria-hidden="true"></span>Dados salvos localmente</li>
+          </ul>
+        </div>
+
+        <!-- INTERACTIVE 3D FLOATING ANIBR DISPLAY -->
+        <div class="hero-showcase-col reveal" data-delay="2">
+          <div class="holo-stage" id="holo-stage">
+            <div class="holo-card" id="holo-card">
+              <div class="holo-frame-glow" aria-hidden="true"></div>
+              <div class="holo-bezel">
+                <div class="holo-chrome">
+                  <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="holo-chrome-title" id="holo-screen-title">AniBR · Olá</span>
+                  <span class="holo-live-pill"><i aria-hidden="true"></i>LIVE UI</span>
+                </div>
+                <div class="holo-screen">
+                  <img id="holo-img-a" class="holo-img is-visible" src="assets/intro-ola.png" alt="Tela inicial de boas-vindas Olá do AniBR" width="1600" height="900">
+                  <img id="holo-img-b" class="holo-img" src="assets/home.jpg" alt="" width="1905" height="1072" aria-hidden="true">
+                  <div class="holo-sheen" aria-hidden="true"></div>
+                  <div class="holo-scanline" aria-hidden="true"></div>
+                </div>
+              </div>
+
+              <!-- Floating 3D Parallax HUD Badges -->
+              <div class="hud-badges" aria-label="Destaques do AniBR">
+                <span class="hud-badge hud-tl" data-depth="1.2">
+                  <span class="hud-dot sakura" aria-hidden="true"></span>
+                  <strong>4K HDR</strong>
+                  <small>Cinema Ready</small>
+                </span>
+                <span class="hud-badge hud-tr" data-depth="1.5">
+                  <span class="hud-dot cyan" aria-hidden="true"></span>
+                  <strong>MPV / WebView</strong>
+                  <small>Engine Nativa</small>
+                </span>
+                <span class="hud-badge hud-bl" data-depth="1.3">
+                  <span class="hud-dot violet" aria-hidden="true"></span>
+                  <strong>Multi-OS</strong>
+                  <small>Win · Mac · Linux</small>
+                </span>
+                <span class="hud-badge hud-br" data-depth="1.1">
+                  <span class="hud-dot gold" aria-hidden="true"></span>
+                  <strong>PT-BR</strong>
+                  <small>Local &amp; Offline</small>
+                </span>
+              </div>
+            </div>
+
+            <!-- Interactive Screen Switcher Pills -->
+            <div class="holo-switcher" role="group" aria-label="Alternar tela no visor 3D">
+              <button type="button" class="holo-pill active" data-holo-src="assets/intro-ola.png" data-holo-title="AniBR · Olá" data-holo-alt="Tela de boas-vindas Olá do AniBR">Olá</button>
+              <button type="button" class="holo-pill" data-holo-src="assets/home.jpg" data-holo-title="AniBR · Início" data-holo-alt="Tela principal Início do AniBR com destaques e novos episódios">Início</button>
+              <button type="button" class="holo-pill" data-holo-src="assets/catalog.jpg" data-holo-title="AniBR · Catálogo" data-holo-alt="Tela de catálogo AniBR com filtros de gênero e temporada">Catálogo</button>
+              <button type="button" class="holo-pill" data-holo-src="assets/details.jpg" data-holo-title="AniBR · Detalhes" data-holo-alt="Tela de detalhes do anime com sinopse, trailer e episódios">Detalhes</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CINEMA THEATER VIDEO SHOWCASE (#demo / #experiencia) -->
+    <section class="theater-section wrap section-space" id="demo" aria-labelledby="demo-heading">
+      <div class="section-heading reveal">
+        <div>
+          <p class="eyebrow"><span class="hanko-inline" aria-hidden="true">映</span> APRESENTAÇÃO EM 1080P · PT-BR</p>
+          <h2 id="demo-heading">Uma interface pensada para deixar<br><span>a história em primeiro plano.</span></h2>
+        </div>
+        <p>Veja o AniBR em ação por 30 segundos: navegação instantânea, catálogo rico, detalhes completos e privacidade local.</p>
+      </div>
+
+      <div class="demo-window reveal" id="experiencia" data-delay="1">
+        <div class="demo-ambient-glow" aria-hidden="true"></div>
+        <div class="window-chrome">
+          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="chrome-title">AniBR · uma nova história</span>
+          <span class="chrome-platform">DESKTOP</span>
+        </div>
         <div class="demo-screen">
-          <video id="demo-video" controls autoplay muted playsinline preload="metadata" poster="assets/intro-ola.png" aria-label="Demonstração do aplicativo AniBR em português"><source src="assets/anibr-showcase.mp4" type="video/mp4"><track kind="captions" src="assets/demo-pt.vtt" srclang="pt-BR" label="Português"></video>
-          <button class="play-overlay" id="play-demo" aria-label="Assistir à demonstração do AniBR"><span class="play-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7z"/></svg></span><span>Entre no universo AniBR<small>Uma apresentação do app · 30 segundos</small></span></button>
+          <video id="demo-video" controls autoplay muted playsinline preload="metadata" poster="assets/intro-ola.png" aria-label="Demonstração do aplicativo AniBR em português">
+            <source src="assets/anibr-showcase.mp4" type="video/mp4">
+            <track kind="captions" src="assets/demo-pt.vtt" srclang="pt-BR" label="Português">
+          </video>
+          <button class="play-overlay" id="play-demo" type="button" aria-label="Assistir à demonstração do AniBR">
+            <span class="play-circle">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7z"/></svg>
+            </span>
+            <span class="play-copy">
+              Entre no universo AniBR
+              <small>Uma apresentação real do app · 30 segundos · Legendas PT-BR</small>
+            </span>
+          </button>
         </div>
-        <div class="demo-caption"><span><span class="tiny-star" aria-hidden="true">✦</span> Imagens reais do aplicativo</span><span>1080p <span class="caption-divider">/</span> PT-BR</span></div>
+        <div class="demo-caption">
+          <span><span class="tiny-star" aria-hidden="true">✦</span> Imagens reais do aplicativo</span>
+          <span class="demo-caption-right">
+            <span>1080p</span>
+            <span class="caption-divider" aria-hidden="true">/</span>
+            <span>Legendas PT-BR</span>
+            <span class="caption-divider" aria-hidden="true">/</span>
+            <span class="caption-accent">Cinema Mode</span>
+          </span>
+        </div>
       </div>
-      <p class="under-demo">Uma interface pensada para deixar a história em primeiro plano.</p>
     </section>
 
-    <section class="experience wrap section-space" id="recursos">
-      <div class="section-heading"><div><p class="eyebrow">DO PRIMEIRO CLIQUE AO PRÓXIMO EPISÓDIO</p><h2>Menos procurando.<br><span>Mais descobrindo.</span></h2></div><p>Explore o catálogo, conheça cada obra e mantenha suas escolhas organizadas em um só lugar.</p></div>
-      <div class="feature-layout">
+    <!-- INTERACTIVE GALLERY & FEATURES (#recursos) -->
+    <section class="experience wrap section-space" id="recursos" aria-labelledby="recursos-heading">
+      <div class="jp-section-accent" aria-hidden="true">機能と美学</div>
+      <div class="section-heading reveal">
+        <div>
+          <p class="eyebrow">DO PRIMEIRO CLIQUE AO PRÓXIMO EPISÓDIO</p>
+          <h2 id="recursos-heading">Menos procurando.<br><span>Mais descobrindo.</span></h2>
+        </div>
+        <p>Explore o catálogo, acompanhe novos episódios, conheça cada obra em profundidade e mantenha tudo organizado no seu dispositivo.</p>
+      </div>
+
+      <div class="feature-layout reveal" data-delay="1">
         <div class="feature-tabs" role="tablist" aria-label="Conheça os recursos do AniBR">
-          <button class="feature-tab active" id="tab-discover" role="tab" aria-selected="true" aria-controls="feature-panel" data-shot="catalog"><span class="feature-number">01</span><span><strong>Encontre sua próxima história</strong><small>Combine gênero, ano, temporada e formato. Vá além do que você já conhece.</small></span><span class="tab-arrow" aria-hidden="true">↗</span></button>
-          <button class="feature-tab" id="tab-details" role="tab" aria-selected="false" tabindex="-1" aria-controls="feature-panel" data-shot="details"><span class="feature-number">02</span><span><strong>Escolha com tudo à mão</strong><small>Sinopse, trailer, temporadas e episódios reunidos na página de cada anime.</small></span><span class="tab-arrow" aria-hidden="true">↗</span></button>
-          <button class="feature-tab" id="tab-personal" role="tab" aria-selected="false" tabindex="-1" aria-controls="feature-panel" data-shot="onboarding"><span class="feature-number">03</span><span><strong>Entre do seu jeito</strong><small>Nome opcional, dados pessoais locais e liberdade para continuar sem se identificar.</small></span><span class="tab-arrow" aria-hidden="true">↗</span></button>
+          <button class="feature-tab active" type="button" id="tab-home" role="tab" aria-selected="true" aria-controls="feature-panel" data-shot="home">
+            <span class="feature-number">01</span>
+            <span>
+              <strong>Seu painel de cinema inicial</strong>
+              <small>Destaques da temporada, continuar assistindo e novos episódios exibidos em um só olhar.</small>
+            </span>
+            <span class="tab-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="feature-tab" type="button" id="tab-discover" role="tab" aria-selected="false" tabindex="-1" aria-controls="feature-panel" data-shot="catalog">
+            <span class="feature-number">02</span>
+            <span>
+              <strong>Encontre sua próxima história</strong>
+              <small>Combine gênero, ano, temporada e formato. Vá além do que você já conhece.</small>
+            </span>
+            <span class="tab-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="feature-tab" type="button" id="tab-details" role="tab" aria-selected="false" tabindex="-1" aria-controls="feature-panel" data-shot="details">
+            <span class="feature-number">03</span>
+            <span>
+              <strong>Escolha com tudo à mão</strong>
+              <small>Sinopse, trailer, temporadas e episódios reunidos na página dedicada de cada anime.</small>
+            </span>
+            <span class="tab-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="feature-tab" type="button" id="tab-personal" role="tab" aria-selected="false" tabindex="-1" aria-controls="feature-panel" data-shot="onboarding">
+            <span class="feature-number">04</span>
+            <span>
+              <strong>Entre do seu jeito</strong>
+              <small>Nome opcional, dados pessoais locais e liberdade para continuar sem se identificar.</small>
+            </span>
+            <span class="tab-arrow" aria-hidden="true">↗</span>
+          </button>
         </div>
-        <div class="feature-preview" role="tabpanel" id="feature-panel" aria-labelledby="tab-discover" tabindex="0"><div class="preview-tag"><span></span><b id="preview-label">Explore o catálogo</b></div><img id="feature-image" src="assets/catalog.jpg" alt="Tela real do catálogo AniBR, com filtros e capas de animes" width="1905" height="1072" loading="lazy"><div class="preview-bottom"><span>AniBR Desktop</span><span id="preview-index">01 / 03</span></div></div>
+
+        <div class="feature-preview" role="tabpanel" id="feature-panel" aria-labelledby="tab-home" tabindex="0">
+          <div class="preview-tag">
+            <span class="preview-pulse" aria-hidden="true"></span>
+            <b id="preview-label">Painel Cinema Inicial</b>
+            <span class="preview-badge" id="preview-badge">HOME</span>
+          </div>
+          <div class="preview-stage">
+            <img id="feature-image-a" class="preview-img is-visible" src="assets/home.jpg" alt="Tela inicial do AniBR com destaque da temporada, continuar assistindo e novos episódios" width="1905" height="1072" loading="lazy">
+            <img id="feature-image-b" class="preview-img" src="assets/catalog.jpg" alt="" width="1905" height="1072" loading="lazy" aria-hidden="true">
+          </div>
+          <div class="preview-bottom">
+            <span>AniBR Desktop · Captura Real</span>
+            <span id="preview-index">01 / 04</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D-TILTING BENTO GRID -->
+      <div class="bento-header reveal">
+        <p class="eyebrow">UM APP QUE ACOMPANHA VOCÊ</p>
+        <h3>Para as histórias que ficam.</h3>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card bento-span-2 tilt-card reveal" data-accent="sakura">
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div class="bento-top">
+            <span class="line-icon icon-sakura" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7 3h10v18l-5-4-5 4z"/></svg>
+            </span>
+            <span class="bento-jp" aria-hidden="true">蔵書管理</span>
+          </div>
+          <h4>Sua lista, organizada sem esforço</h4>
+          <p>Separe com clareza o que quer assistir, o que está acompanhando na temporada e as obras que marcaram você.</p>
+          <div class="bento-chips">
+            <span>Quero assistir</span>
+            <span>Assistindo</span>
+            <span>Concluído</span>
+          </div>
+        </article>
+
+        <article class="bento-card tilt-card reveal" data-delay="1" data-accent="violet">
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div class="bento-top">
+            <span class="line-icon icon-violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6M4 4v5h5m3-1v5l3 2"/></svg>
+            </span>
+            <span class="bento-jp" aria-hidden="true">再開</span>
+          </div>
+          <h4>Continue de onde parou</h4>
+          <p>Com o histórico ativado, seu progresso fica salvo para voltar exatamente ao ponto certo do episódio.</p>
+          <span class="benefit-foot">Retomada · Histórico · Favoritos</span>
+        </article>
+
+        <article class="bento-card tilt-card reveal" data-delay="1" data-accent="cyan">
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div class="bento-top">
+            <span class="line-icon icon-cyan" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zm-3 9 2 2 4-4"/></svg>
+            </span>
+            <span class="bento-jp" aria-hidden="true">保護</span>
+          </div>
+          <h4>Seus dados, sempre por perto</h4>
+          <p>Lista, favoritos e progresso ficam no seu dispositivo. Exporte um backup em JSON quando quiser levá-los com você.</p>
+          <span class="benefit-foot">Armazenamento local · Backup JSON</span>
+        </article>
+
+        <article class="bento-card bento-span-2 tilt-card reveal" data-delay="2" data-accent="gold">
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div class="bento-top">
+            <span class="line-icon icon-gold" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4m-2-10 4 2-4 2z"/></svg>
+            </span>
+            <span class="bento-jp" aria-hidden="true">映画館品質</span>
+          </div>
+          <h4>Cinema Engine &amp; Multi-OS Nativo</h4>
+          <p>Interface ultraleve em Tauri com suporte a player integrado e MPV externo, pronta para Windows, macOS (Apple Silicon &amp; Intel) e Linux (Debian, Fedora, Arch).</p>
+          <div class="bento-chips">
+            <span>Tauri Desktop</span>
+            <span>MPV / WebView</span>
+            <span>Win · macOS · Linux</span>
+          </div>
+        </article>
       </div>
     </section>
 
-    <section class="keep-section wrap section-space">
-      <div class="keep-heading"><p class="eyebrow">UM APP QUE ACOMPANHA VOCÊ</p><h2>Para as histórias que ficam.</h2></div>
-      <div class="benefit-grid">
-        <article><span class="line-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h10v18l-5-4-5 4z"/></svg></span><h3>Sua lista, organizada</h3><p>Separe o que quer assistir, o que está acompanhando e as histórias que já concluiu.</p><span class="benefit-foot">Quero assistir · Assistindo · Concluído</span></article>
-        <article><span class="line-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6M4 4v5h5m3-1v5l3 2"/></svg></span><h3>Continue de onde parou</h3><p>Com o histórico ativado, o progresso fica salvo para você voltar ao ponto certo do episódio.</p><span class="benefit-foot">Retomada · Histórico · Favoritos</span></article>
-        <article><span class="line-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zm-3 9 2 2 4-4"/></svg></span><h3>Seus dados, por perto</h3><p>Lista, favoritos e progresso salvos no dispositivo. Exporte um backup quando quiser levá-los com você.</p><span class="benefit-foot">Armazenamento local · Backup JSON</span></article>
+    <!-- MULTI-OS DOWNLOAD CENTER (#download) -->
+    <section class="download-section wrap section-space" id="download" aria-labelledby="download-heading">
+      <div class="download-aura" aria-hidden="true"></div>
+      <div class="download-speedlines" aria-hidden="true"></div>
+      <div class="jp-watermark download-jp" aria-hidden="true">マルチプラットフォーム</div>
+
+      <div class="download-header reveal">
+        <div class="download-emblem">
+          <div class="download-icon">
+            <img src="assets/anibr-icon.png" alt="" width="76" height="76">
+          </div>
+          <span class="hanko-seal" aria-hidden="true">映</span>
+        </div>
+        <p class="eyebrow">SEU UNIVERSO ESTÁ A UM CLIQUE</p>
+        <h2 id="download-heading">Abra espaço para<br><span>uma nova história.</span></h2>
+        <p class="download-lead">Escolha o seu sistema operacional para instalar ou compilar o AniBR.</p>
+      </div>
+
+      <!-- INTERACTIVE OS SELECTOR -->
+      <div class="os-hub reveal" data-delay="1">
+        <div class="os-tabs-wrap">
+          <div class="os-tabs" role="tablist" aria-label="Selecione o sistema operacional">
+            <span class="os-tab-indicator" id="os-tab-indicator" aria-hidden="true"></span>
+            <button type="button" class="os-tab active" id="os-tab-windows" role="tab" aria-selected="true" aria-controls="os-panel-windows" data-os="windows">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.4V11.5H3zm8.8-1.3L21 3v8.5h-9.2zM3 12.8h7.5v7.1L3 18.8zm8.8 0H21V21l-9.2-1.3z"/></svg>
+              <span>Windows</span>
+            </button>
+            <button type="button" class="os-tab" id="os-tab-macos" role="tab" aria-selected="false" tabindex="-1" aria-controls="os-panel-macos" data-os="macos">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16.5 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.7-2.8-.7-1.4 0-2.7.8-3.5 2.1-1.5 2.6-.4 6.4 1.1 8.5.7 1 1.5 2.2 2.7 2.1 1.1 0 1.5-.7 2.8-.7s1.7.7 2.8.7c1.2 0 1.9-1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.4-.1 0-2.5-1-2.5-3.4M14.4 6.2c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2"/></svg>
+              <span>macOS</span>
+            </button>
+            <button type="button" class="os-tab" id="os-tab-debian" role="tab" aria-selected="false" tabindex="-1" aria-controls="os-panel-debian" data-os="debian">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 6.5a5.5 5.5 0 1 1-4.8 8.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2"/></svg>
+              <span>Debian / Ubuntu</span>
+            </button>
+            <button type="button" class="os-tab" id="os-tab-fedora" role="tab" aria-selected="false" tabindex="-1" aria-controls="os-panel-fedora" data-os="fedora">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 7.5a2.5 2.5 0 0 1 2.5 2.5M13 7.5c-1.4 0-2.2 1-2.2 2.4V15a2.2 2.2 0 0 1-2.2 2.2M8.8 12.2h4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span>Fedora</span>
+            </button>
+            <button type="button" class="os-tab" id="os-tab-arch" role="tab" aria-selected="false" tabindex="-1" aria-controls="os-panel-arch" data-os="arch">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3.5c-1.5 3.6-3.7 7.9-7.5 15.8 2.4-1.3 4.5-2.1 6.3-2.3-.2-.8-.3-1.6-.2-2.4.3-1.4 1.1-2.2 1.4-2.2s1.1.8 1.4 2.2c.1.8 0 1.6-.2 2.4 1.8.2 3.9 1 6.3 2.3-3.8-7.9-6-12.2-7.5-15.8z"/></svg>
+              <span>Arch Linux</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="os-panels">
+          <!-- WINDOWS PANEL -->
+          <div class="os-panel active" id="os-panel-windows" role="tabpanel" aria-labelledby="os-tab-windows">
+            <div class="os-panel-head">
+              <div>
+                <span class="os-badge badge-sakura">Download Direto · Pronto para uso</span>
+                <h3>AniBR para Windows 64 bits</h3>
+                <p>Instalador oficial com atalhos e WebView2 nativo, ou versão portátil em ZIP para rodar direto da pasta sem instalar.</p>
+              </div>
+              <div class="os-specs">
+                <span>Versão 0.3.2</span>
+                <span>x64</span>
+                <span>WebView2 + MPV</span>
+              </div>
+            </div>
+
+            <div class="download-actions">
+              <a class="button primary download-button magnetic" href="downloads/AniBR-0.3.2-Setup.exe" download>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+                <span>Instalador para Windows (.exe)</span>
+                <span class="btn-size" id="installer-size">17,2 MB</span>
+              </a>
+              <a class="button secondary download-button magnetic" href="downloads/AniBR-0.3.2-Portable.zip" download>
+                <span>Versão portátil (.zip)</span>
+                <span class="btn-size" id="portable-size">20,2 MB</span>
+              </a>
+            </div>
+
+            <div class="os-highlights">
+              <span>✦ Zero conta obrigatória</span>
+              <span>✦ Dados salvos localmente em SQLite &amp; JSON</span>
+              <span>✦ Extraia o ZIP e abra o AniBR.exe no modo portátil</span>
+            </div>
+
+            <div class="cmd-card">
+              <div class="cmd-head">
+                <span>VERIFICAR INTEGRIDADE SHA-256 (POWERSHELL)</span>
+                <button type="button" class="copy-cmd-btn" data-copy="Get-FileHash .\AniBR-0.3.2-Setup.exe -Algorithm SHA256">
+                  <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                  <span class="copy-label">Copiar comando</span>
+                </button>
+              </div>
+              <pre><code>Get-FileHash .\AniBR-0.3.2-Setup.exe -Algorithm SHA256</code></pre>
+              <div class="cmd-foot">
+                <a href="downloads/SHA256SUMS.txt" download>Baixar arquivo SHA256SUMS.txt ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- MACOS PANEL -->
+          <div class="os-panel" id="os-panel-macos" role="tabpanel" aria-labelledby="os-tab-macos" hidden>
+            <div class="os-panel-head">
+              <div>
+                <span class="os-badge badge-violet">Apple Silicon M1–M4 &amp; Intel</span>
+                <h3>AniBR para macOS</h3>
+                <p>Empacotamento nativo <code>.dmg</code> e <code>.app</code> com WebKit, atalhos <code>⌘</code> nativos e detecção automática de MPV/VLC em <code>/Applications</code> e Homebrew.</p>
+              </div>
+              <div class="os-specs">
+                <span>arm64 + x64</span>
+                <span>.dmg / .app</span>
+                <span>macOS 12+</span>
+              </div>
+            </div>
+
+            <div class="os-grid-2">
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>COMPILAR .DMG / .APP LOCALMENTE</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-macos.sh && ./anibr-cinema-edition/packaging/build-macos.sh">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>chmod +x anibr-cinema-edition/packaging/build-macos.sh && ./anibr-cinema-edition/packaging/build-macos.sh</code></pre>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>LIBERAR GATEKEEPER APÓS INSTALAR .APP</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="xattr -cr /Applications/AniBR.app">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>xattr -cr /Applications/AniBR.app</code></pre>
+              </div>
+            </div>
+
+            <div class="os-highlights">
+              <span>✦ Script: <code>packaging/build-macos.sh</code></span>
+              <span>✦ Releases Apple Silicon &amp; Intel via GitHub Actions</span>
+              <span>✦ Suporte opcional a <code>brew install mpv</code></span>
+            </div>
+          </div>
+
+          <!-- DEBIAN / UBUNTU PANEL -->
+          <div class="os-panel" id="os-panel-debian" role="tabpanel" aria-labelledby="os-tab-debian" hidden>
+            <div class="os-panel-head">
+              <div>
+                <span class="os-badge badge-cyan">Debian · Ubuntu · Pop!_OS · Mint</span>
+                <h3>AniBR para Debian / Ubuntu</h3>
+                <p>Pacote nativo <code>.deb</code> integrado ao menu do sistema e imagem portátil <code>.AppImage</code> com WebKitGTK 4.1 e suporte a Wayland/X11.</p>
+              </div>
+              <div class="os-specs">
+                <span>.deb</span>
+                <span>.AppImage</span>
+                <span>WebKitGTK 4.1</span>
+              </div>
+            </div>
+
+            <div class="os-grid-2">
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>INSTALAR PACOTE .DEB VIA APT</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="sudo apt update && sudo apt install ./AniBR_*_amd64.deb">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>sudo apt update && sudo apt install ./AniBR_*_amd64.deb</code></pre>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>GERAR .DEB E .APPIMAGE DO CÓDIGO-FONTE</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-debian.sh && ./anibr-cinema-edition/packaging/build-debian.sh">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>chmod +x anibr-cinema-edition/packaging/build-debian.sh && ./anibr-cinema-edition/packaging/build-debian.sh</code></pre>
+              </div>
+            </div>
+
+            <div class="os-highlights">
+              <span>✦ Entrada <code>.desktop</code> e ícone em alta resolução</span>
+              <span>✦ Integração automática com <code>mpv</code> / <code>vlc</code> no PATH</span>
+              <span>✦ Também disponível como <code>.AppImage</code></span>
+            </div>
+          </div>
+
+          <!-- FEDORA PANEL -->
+          <div class="os-panel" id="os-panel-fedora" role="tabpanel" aria-labelledby="os-tab-fedora" hidden>
+            <div class="os-panel-head">
+              <div>
+                <span class="os-badge badge-cyan">Fedora Workstation · Silverblue · RHEL</span>
+                <h3>AniBR para Fedora</h3>
+                <p>Pacote nativo <code>.rpm</code> e <code>.AppImage</code> otimizados para GNOME/KDE Wayland com dependências resolvidas automaticamente pelo DNF.</p>
+              </div>
+              <div class="os-specs">
+                <span>.rpm</span>
+                <span>.AppImage</span>
+                <span>DNF Nativo</span>
+              </div>
+            </div>
+
+            <div class="os-grid-2">
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>INSTALAR PACOTE .RPM VIA DNF</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="sudo dnf install ./AniBR-*.x86_64.rpm">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>sudo dnf install ./AniBR-*.x86_64.rpm</code></pre>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>GERAR .RPM E .APPIMAGE DO CÓDIGO-FONTE</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-fedora.sh && ./anibr-cinema-edition/packaging/build-fedora.sh">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>chmod +x anibr-cinema-edition/packaging/build-fedora.sh && ./anibr-cinema-edition/packaging/build-fedora.sh</code></pre>
+              </div>
+            </div>
+
+            <div class="os-highlights">
+              <span>✦ Compatível com Fedora 40+ e Wayland</span>
+              <span>✦ Script: <code>packaging/build-fedora.sh</code></span>
+              <span>✦ Dependências WebKitGTK 4.1 e GTK3 gerenciadas</span>
+            </div>
+          </div>
+
+          <!-- ARCH LINUX PANEL -->
+          <div class="os-panel" id="os-panel-arch" role="tabpanel" aria-labelledby="os-tab-arch" hidden>
+            <div class="os-panel-head">
+              <div>
+                <span class="os-badge badge-gold">Arch Linux · CachyOS · EndeavourOS · Manjaro</span>
+                <h3>AniBR para Arch Linux</h3>
+                <p>Compile e instale um pacote limpo <code>.pkg.tar.zst</code> usando o <code>PKGBUILD</code> oficial ou execute diretamente via <code>.AppImage</code>.</p>
+              </div>
+              <div class="os-specs">
+                <span>PKGBUILD</span>
+                <span>.pkg.tar.zst</span>
+                <span>.AppImage</span>
+              </div>
+            </div>
+
+            <div class="os-grid-2">
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>COMPILAR E INSTALAR VIA MAKEPKG</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="cd anibr-cinema-edition/packaging/arch && makepkg -si">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>cd anibr-cinema-edition/packaging/arch && makepkg -si</code></pre>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-head">
+                  <span>OU BUILD COMPLETO AUTOMATIZADO</span>
+                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-arch.sh && ./anibr-cinema-edition/packaging/build-arch.sh">
+                    <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+                    <span class="copy-label">Copiar comando</span>
+                  </button>
+                </div>
+                <pre><code>chmod +x anibr-cinema-edition/packaging/build-arch.sh && ./anibr-cinema-edition/packaging/build-arch.sh</code></pre>
+              </div>
+            </div>
+
+            <div class="os-highlights">
+              <span>✦ Dependências: <code>webkit2gtk-4.1</code>, <code>gtk3</code>, <code>librsvg</code></span>
+              <span>✦ Instala binário, ícone e entrada <code>.desktop</code> no menu</span>
+              <span>✦ Ideal para Hyprland, KDE Plasma e GNOME</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="download-footer-links reveal" data-delay="2">
+        <a class="download-help" href="#fontes">Já instalou? Aprenda a adicionar suas fontes ↓</a>
+        <a class="source-link" href="https://github.com/AngeLZinS2/AniPT" target="_blank" rel="noopener noreferrer">Conheça o projeto e releases no GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
-    <section class="download-section wrap section-space" id="download">
-      <div class="download-aura" aria-hidden="true"></div><div class="download-icon"><img src="assets/anibr-icon.png" alt="" width="96" height="96"></div>
-      <p class="eyebrow">SEU UNIVERSO ESTÁ A UM CLIQUE</p><h2>Abra espaço para<br><span>uma nova história.</span></h2><p>Conheça o AniBR no seu computador.</p>
-      <div class="download-actions"><a class="button primary download-button" href="downloads/AniBR-Cinema-OS-0.3.12-Setup.exe" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Instalador para Windows<span aria-hidden="true">↗</span></a><a class="button secondary download-button" href="downloads/AniBR-Cinema-OS-0.3.12-Portable.zip" download>Versão portátil (.zip)<span aria-hidden="true">↓</span></a></div>
-      <p class="download-meta">Windows 64 bits <span>·</span> Versão 0.3.12 · Cinema OS <span>·</span> Instalador <span id="installer-size">21,1 MB</span> <span>·</span> Portátil <span id="portable-size">23,7 MB</span></p><p class="portable-note">Prefere usar sem instalar? Extraia o ZIP, entre na pasta Portable e abra o AniBR.exe.</p><a class="download-help" href="#fontes">Já instalou? Aprenda a adicionar suas fontes ↓</a>
-      <a class="source-link" href="https://github.com/AngeLZinS2/AniPT" target="_blank" rel="noopener noreferrer">Conheça o projeto no GitHub <span aria-hidden="true">↗</span></a>
-    </section>
-
+    <!-- SOURCE / ADDON GUIDE (#fontes) -->
     <section class="source-guide wrap section-space" id="fontes" aria-labelledby="source-guide-title">
-      <div class="section-heading"><div><p class="eyebrow">DO DOWNLOAD AO PRIMEIRO PLAY</p><h2 id="source-guide-title">Suas fontes.<br><span>Seu próximo episódio.</span></h2></div><p>O catálogo já está no AniBR. Para encontrar opções de vídeo, adicione uma fonte compatível nas configurações.</p></div>
+      <div class="section-heading reveal">
+        <div>
+          <p class="eyebrow">DO DOWNLOAD AO PRIMEIRO PLAY</p>
+          <h2 id="source-guide-title">Suas fontes.<br><span>Seu próximo episódio.</span></h2>
+        </div>
+        <p>O catálogo já está no AniBR. Para encontrar opções de vídeo, adicione uma fonte compatível nas configurações.</p>
+      </div>
+
       <div class="source-guide-layout">
         <ol class="source-steps">
-          <li><span class="step-number" aria-hidden="true">01</span><div><h3>Encontre um addon de anime</h3><p>Abra a lista da comunidade e escolha um addon. Se ele oferecer uma página de configuração, ajuste as opções antes de copiar o link.</p><a class="guide-external" href="https://stremio-addons.net/addons?query=anime" target="_blank" rel="noopener noreferrer">Abrir addons de anime <span aria-hidden="true">↗</span></a></div></li>
-          <li><span class="step-number" aria-hidden="true">02</span><div><h3>Copie o endereço do manifesto</h3><p>Copie o link de instalação do addon, terminado em <code>manifest.json</code>. O AniBR também aceita links que começam com <code>stremio://</code> diretamente.</p></div></li>
-          <li><span class="step-number" aria-hidden="true">03</span><div><h3>Cole no AniBR e teste</h3><p>Abra <strong>Configurações → Fontes</strong>, cole em <strong>Link de instalação da fonte</strong> e clique em <strong>Verificar e adicionar</strong>. Depois, use <strong>Testar conexão</strong> para conferir o que ela oferece.</p></div></li>
+          <li class="reveal">
+            <span class="step-number" aria-hidden="true">01</span>
+            <div>
+              <h3>Encontre um addon de anime</h3>
+              <p>Abra a lista da comunidade e escolha um addon. Se ele oferecer uma página de configuração, ajuste as opções antes de copiar o link.</p>
+              <a class="guide-external" href="https://stremio-addons.net/addons?query=anime" target="_blank" rel="noopener noreferrer">
+                <span>Abrir addons de anime</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </li>
+          <li class="reveal" data-delay="1">
+            <span class="step-number" aria-hidden="true">02</span>
+            <div>
+              <h3>Copie o endereço do manifesto</h3>
+              <p>Copie a URL do addon que termina em <code>manifest.json</code>. Se o link de instalação começar com <code>stremio://</code>, troque esse início por <code>https://</code> e mantenha o restante.</p>
+            </div>
+          </li>
+          <li class="reveal" data-delay="2">
+            <span class="step-number" aria-hidden="true">03</span>
+            <div>
+              <h3>Cole no AniBR e teste</h3>
+              <p>Abra <strong>Configurações → Fontes instaladas</strong>, cole em <strong>URL do manifest</strong> e clique em <strong>Adicionar fonte</strong>. Depois, use <strong>Testar fonte</strong> para conferir o que ela oferece.</p>
+            </div>
+          </li>
         </ol>
-        <div class="source-guide-preview"><figure><figcaption><span aria-hidden="true">✦</span> Exemplo · endereço de instalação</figcaption><div class="manifest-example"><p class="manifest-label">LINK DE INSTALAÇÃO</p><code><span>stremio://</span>addon.example/manifest.json</code><span class="manifest-arrow" aria-hidden="true">↓</span><p class="manifest-label">ESTE FORMATO TAMBÉM FUNCIONA</p><code class="manifest-ready"><span>https://</span>addon.example/manifest.json</code><p class="manifest-example-note">Endereços ilustrativos. Cole qualquer um dos formatos fornecidos pelo addon que você escolheu.</p></div><div class="manifest-destination"><span>NO APLICATIVO DESKTOP</span><p>Configurações <b aria-hidden="true">→</b> Fontes</p><small>Link de instalação da fonte <b aria-hidden="true">→</b> Verificar e adicionar</small></div></figure><div class="source-guide-note"><strong>Confira o que a fonte oferece.</strong><p>Alguns addons oferecem só catálogo ou legendas. A reprodução depende do tipo de conteúdo, dos identificadores aceitos e da disponibilidade da fonte. Uma fonte incompatível será informada pelo app.</p></div></div>
+
+        <div class="source-guide-preview reveal" data-delay="1">
+          <figure>
+            <figcaption><span aria-hidden="true">✦</span> Exemplo · endereço de instalação</figcaption>
+            <div class="manifest-example">
+              <p class="manifest-label">SE O LINK VIER ASSIM</p>
+              <code class="manifest-raw"><span>stremio://</span>addon.example/manifest.json</code>
+              <span class="manifest-arrow" aria-hidden="true">↓</span>
+              <p class="manifest-label">COLE ASSIM NO ANIBR</p>
+              <code class="manifest-ready"><span>https://</span>addon.example/manifest.json</code>
+              <p class="manifest-example-note">Endereço ilustrativo. Use o link do addon que você escolheu.</p>
+            </div>
+            <div class="manifest-destination">
+              <span>NO APLICATIVO DESKTOP</span>
+              <p>Configurações <b aria-hidden="true">→</b> Fontes instaladas</p>
+              <small>URL do manifest <b aria-hidden="true">→</b> Adicionar fonte</small>
+            </div>
+          </figure>
+          <div class="source-guide-note">
+            <strong>Confira o que a fonte oferece.</strong>
+            <p>Alguns addons oferecem só catálogo ou legendas. A reprodução depende do tipo de conteúdo, dos identificadores aceitos e da disponibilidade da fonte. Uma fonte incompatível será informada pelo app.</p>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="faq wrap section-space" id="perguntas"><div><p class="eyebrow">ANTES DO PRÓXIMO PLAY</p><h2>Bom saber.</h2></div><div class="faq-list">
-      <details><summary>Preciso criar uma conta?<span aria-hidden="true">+</span></summary><p>Não. O nome na apresentação é opcional, fica salvo localmente e você pode continuar sem se identificar.</p></details>
-      <details><summary>Em quais sistemas o AniBR funciona?<span aria-hidden="true">+</span></summary><p>A versão disponível nesta página é para Windows de 64 bits. O aplicativo utiliza o WebView2 para a interface e reprodução.</p></details>
-      <details><summary>Como uso a versão portátil?<span aria-hidden="true">+</span></summary><p>Baixe o ZIP, extraia todos os arquivos, entre na pasta Portable e abra o AniBR.exe. Ela dispensa o instalador e utiliza o WebView2 do Windows, assim como a versão instalada. Os dados continuam salvos no dispositivo.</p></details>
-      <details><summary>De onde vêm o catálogo e os vídeos?<span aria-hidden="true">+</span></summary><p>Os dados de catálogo vêm do AniList. Episódios e reprodução dependem das fontes compatíveis instaladas no aplicativo. O AniBR não hospeda episódios, e a disponibilidade e a qualidade variam conforme a fonte.</p></details>
-      <details><summary>Posso fazer backup da minha lista?<span aria-hidden="true">+</span></summary><p>Sim. Em Configurações → Dados, você pode exportar favoritos, lista, progresso e sinopses em JSON e importar esses dados em outra instalação. Configurações privadas das fontes precisam ser reinstaladas.</p></details>
-    </div></section>
+    <!-- FAQ (#faq / #perguntas) -->
+    <section class="faq wrap section-space" id="faq" aria-labelledby="faq-heading">
+      <span id="perguntas" class="anchor-alias" aria-hidden="true"></span>
+      <div class="faq-intro reveal">
+        <p class="eyebrow">ANTES DO PRÓXIMO PLAY</p>
+        <h2 id="faq-heading">Bom saber.</h2>
+        <p class="faq-sub">Respostas diretas sobre privacidade, plataformas suportadas, fontes e backup da sua biblioteca.</p>
+        <div class="faq-seal-row" aria-hidden="true">
+          <span class="hanko-seal">映</span>
+          <span>AniBR · Perguntas Frequentes</span>
+        </div>
+      </div>
+
+      <div class="faq-list reveal" data-delay="1">
+        <div class="faq-item">
+          <h3>
+            <button type="button" class="faq-trigger" id="faq-btn-1" aria-expanded="false" aria-controls="faq-panel-1">
+              <span>Preciso criar uma conta?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+          </h3>
+          <div class="faq-panel" id="faq-panel-1" role="region" aria-labelledby="faq-btn-1" hidden>
+            <div class="faq-panel-inner">
+              <p>Não. O nome na apresentação é opcional, fica salvo localmente e você pode continuar sem se identificar.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <h3>
+            <button type="button" class="faq-trigger" id="faq-btn-2" aria-expanded="false" aria-controls="faq-panel-2">
+              <span>Em quais sistemas o AniBR funciona?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+          </h3>
+          <div class="faq-panel" id="faq-panel-2" role="region" aria-labelledby="faq-btn-2" hidden>
+            <div class="faq-panel-inner">
+              <p>O instalador e o ZIP portátil disponíveis para download direto nesta página são para Windows de 64 bits (com WebView2). O AniBR também conta com suporte nativo e scripts/pacotes para macOS (Apple Silicon &amp; Intel <code>.dmg</code>/<code>.app</code>) e Linux (Debian/Ubuntu <code>.deb</code>, Fedora <code>.rpm</code>, Arch Linux <code>PKGBUILD</code> e <code>.AppImage</code>).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <h3>
+            <button type="button" class="faq-trigger" id="faq-btn-3" aria-expanded="false" aria-controls="faq-panel-3">
+              <span>Como uso a versão portátil?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+          </h3>
+          <div class="faq-panel" id="faq-panel-3" role="region" aria-labelledby="faq-btn-3" hidden>
+            <div class="faq-panel-inner">
+              <p>Baixe o ZIP, extraia todos os arquivos e abra o AniBR.exe. Ela dispensa o instalador e utiliza o WebView2 do Windows, assim como a versão instalada. Os dados continuam salvos no dispositivo.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <h3>
+            <button type="button" class="faq-trigger" id="faq-btn-4" aria-expanded="false" aria-controls="faq-panel-4">
+              <span>De onde vêm o catálogo e os vídeos?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+          </h3>
+          <div class="faq-panel" id="faq-panel-4" role="region" aria-labelledby="faq-btn-4" hidden>
+            <div class="faq-panel-inner">
+              <p>Os dados de catálogo vêm do AniList. Episódios e reprodução dependem das fontes compatíveis instaladas no aplicativo. O AniBR não hospeda episódios, e a disponibilidade e a qualidade variam conforme a fonte.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <h3>
+            <button type="button" class="faq-trigger" id="faq-btn-5" aria-expanded="false" aria-controls="faq-panel-5">
+              <span>Posso fazer backup da minha lista?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+          </h3>
+          <div class="faq-panel" id="faq-panel-5" role="region" aria-labelledby="faq-btn-5" hidden>
+            <div class="faq-panel-inner">
+              <p>Sim. Nas configurações, você pode exportar favoritos, lista, progresso e sinopses em JSON e importar esses dados em outra instalação. Configurações privadas das fontes precisam ser reinstaladas.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
-  <footer class="site-footer wrap"><a class="brand" href="#inicio"><img src="assets/anibr-icon.png" alt="" width="32" height="32"><span>AniBR<span class="brand-dot">.</span></span></a><p>Desenvolvido por Angelo Neri.<br><span>Anime é só o começo.</span></p><div><a href="https://github.com/AngeLZinS2/AniPT" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://www.linkedin.com/in/angelo-neri-3921a72b9/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></footer>
+
+  <footer class="site-footer wrap">
+    <a class="brand" href="#inicio" aria-label="Voltar ao topo do AniBR">
+      <span class="brand-icon-wrap brand-icon-sm">
+        <img src="assets/anibr-icon.png" alt="" width="30" height="30">
+      </span>
+      <span class="brand-name">AniBR<span class="brand-dot">.</span></span>
+      <span class="hanko-seal hanko-mini" aria-hidden="true">映</span>
+    </a>
+    <p class="footer-credit">Desenvolvido por Angelo Neri.<br><span>Anime é só o começo · アニメ・シネマ</span></p>
+    <div class="footer-links">
+      <a href="https://github.com/AngeLZinS2/AniPT" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <a href="https://www.linkedin.com/in/angelo-neri-3921a72b9/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+    </div>
+  </footer>
   <p class="media-note wrap">Imagens de animes pertencem aos respectivos titulares. AniBR é um projeto independente.</p>
-  <p id="video-status" class="sr-only" role="status"></p>
+
+  <!-- Toast Notification & SR Status -->
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <p id="video-status" class="sr-only" role="status" aria-live="polite"></p>
+
+  <script src="cinema3d.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
