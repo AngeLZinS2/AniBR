@@ -5,8 +5,11 @@ services:
     restart: unless-stopped
     user: "101:101"
     entrypoint: ["nginx", "-g", "daemon off;"]
+    networks:
+      - default
+      - playdb-proxy
     ports:
-      - "8085:8080"
+      - "127.0.0.1:8085:8080"
     volumes:
       - ./current:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
@@ -29,3 +32,8 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+
+networks:
+  playdb-proxy:
+    external: true
+    name: playdb_playdb_network
