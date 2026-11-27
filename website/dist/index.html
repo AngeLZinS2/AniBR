@@ -179,7 +179,7 @@
           <p class="eyebrow"><span class="hanko-inline" aria-hidden="true">映</span> APRESENTAÇÃO EM 1080P · PT-BR</p>
           <h2 id="demo-heading">Uma interface pensada para deixar<br><span>a história em primeiro plano.</span></h2>
         </div>
-        <p>Veja o AniBR em ação por 30 segundos: navegação instantânea, catálogo rico, detalhes completos e privacidade local.</p>
+        <p>Veja o AniBR em ação: navegação instantânea, catálogo rico, detalhes completos e privacidade local.</p>
       </div>
 
       <div class="demo-window reveal" id="experiencia" data-delay="1">
@@ -191,6 +191,7 @@
         </div>
         <div class="demo-screen">
           <video id="demo-video" controls autoplay muted playsinline preload="metadata" poster="assets/intro-ola.png" aria-label="Demonstração do aplicativo AniBR em português">
+            <source src="assets/anibr-cinema-os-commercial.mp4" type="video/mp4">
             <source src="assets/anibr-showcase.mp4" type="video/mp4">
             <track kind="captions" src="assets/demo-pt.vtt" srclang="pt-BR" label="Português">
           </video>
@@ -200,19 +201,23 @@
             </span>
             <span class="play-copy">
               Entre no universo AniBR
-              <small>Uma apresentação real do app · 30 segundos · Legendas PT-BR</small>
+              <small>Apresentação oficial do app · Com áudio e legendas PT-BR</small>
             </span>
           </button>
         </div>
         <div class="demo-caption">
           <span><span class="tiny-star" aria-hidden="true">✦</span> Imagens reais do aplicativo</span>
-          <span class="demo-caption-right">
+          <div class="demo-caption-right">
+            <button type="button" class="sound-toggle" id="sound-demo" aria-pressed="false" aria-label="Ativar som da demonstração">
+              <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/></svg>
+              <svg class="icon-unmuted" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+              <span class="sound-label">Ativar som</span>
+            </button>
+            <span class="caption-divider" aria-hidden="true">/</span>
             <span>1080p</span>
             <span class="caption-divider" aria-hidden="true">/</span>
-            <span>Legendas PT-BR</span>
-            <span class="caption-divider" aria-hidden="true">/</span>
-            <span class="caption-accent">Cinema Mode</span>
-          </span>
+            <span class="caption-accent">PT-BR</span>
+          </div>
         </div>
       </div>
     </section>
@@ -406,40 +411,40 @@
                 <p>Instalador oficial com atalhos e WebView2 nativo, ou versão portátil em ZIP para rodar direto da pasta sem instalar.</p>
               </div>
               <div class="os-specs">
-                <span>Versão 0.3.2</span>
+                <span>Versão 0.3.13</span>
                 <span>x64</span>
                 <span>WebView2 + MPV</span>
               </div>
             </div>
 
             <div class="download-actions">
-              <a class="button primary download-button magnetic" href="downloads/AniBR-0.3.2-Setup.exe" download>
+              <a class="button primary download-button magnetic" href="downloads/AniBR-0.3.13-Setup.exe" download>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
                 <span>Instalador para Windows (.exe)</span>
-                <span class="btn-size" id="installer-size">17,2 MB</span>
+                <span class="btn-size" id="installer-size">21,1 MB</span>
               </a>
-              <a class="button secondary download-button magnetic" href="downloads/AniBR-0.3.2-Portable.zip" download>
+              <a class="button secondary download-button magnetic" href="downloads/AniBR-0.3.13-Portable.zip" download>
                 <span>Versão portátil (.zip)</span>
-                <span class="btn-size" id="portable-size">20,2 MB</span>
+                <span class="btn-size" id="portable-size">23,7 MB</span>
               </a>
             </div>
 
             <div class="os-highlights">
               <span>✦ Zero conta obrigatória</span>
               <span>✦ Dados salvos localmente em SQLite &amp; JSON</span>
-              <span>✦ Extraia o ZIP e abra o AniBR.exe no modo portátil</span>
+              <span>✦ Extraia o ZIP, entre na pasta Portable e abra o AniBR.exe</span>
             </div>
 
             <div class="cmd-card">
               <div class="cmd-head">
                 <span>VERIFICAR INTEGRIDADE SHA-256 (POWERSHELL)</span>
-                <button type="button" class="copy-cmd-btn" data-copy="Get-FileHash .\AniBR-0.3.2-Setup.exe -Algorithm SHA256">
+                <button type="button" class="copy-cmd-btn" data-copy="Get-FileHash .\AniBR-0.3.13-Setup.exe, .\AniBR-0.3.13-Portable.zip -Algorithm SHA256">
                   <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                   <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
                   <span class="copy-label">Copiar comando</span>
                 </button>
               </div>
-              <pre><code>Get-FileHash .\AniBR-0.3.2-Setup.exe -Algorithm SHA256</code></pre>
+              <pre><code>Get-FileHash .\AniBR-0.3.13-Setup.exe, .\AniBR-0.3.13-Portable.zip -Algorithm SHA256</code></pre>
               <div class="cmd-foot">
                 <a href="downloads/SHA256SUMS.txt" download>Baixar arquivo SHA256SUMS.txt ↗</a>
               </div>
@@ -465,13 +470,13 @@
               <div class="cmd-card">
                 <div class="cmd-head">
                   <span>COMPILAR .DMG / .APP LOCALMENTE</span>
-                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-macos.sh && ./anibr-cinema-edition/packaging/build-macos.sh">
+                  <button type="button" class="copy-cmd-btn" data-copy="git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-macos.sh && ./anibr-cinema-edition/packaging/build-macos.sh">
                     <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
                     <span class="copy-label">Copiar comando</span>
                   </button>
                 </div>
-                <pre><code>chmod +x anibr-cinema-edition/packaging/build-macos.sh && ./anibr-cinema-edition/packaging/build-macos.sh</code></pre>
+                <pre><code>git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-macos.sh && ./anibr-cinema-edition/packaging/build-macos.sh</code></pre>
               </div>
 
               <div class="cmd-card">
@@ -525,13 +530,13 @@
               <div class="cmd-card">
                 <div class="cmd-head">
                   <span>GERAR .DEB E .APPIMAGE DO CÓDIGO-FONTE</span>
-                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-debian.sh && ./anibr-cinema-edition/packaging/build-debian.sh">
+                  <button type="button" class="copy-cmd-btn" data-copy="git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-debian.sh && ./anibr-cinema-edition/packaging/build-debian.sh">
                     <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
                     <span class="copy-label">Copiar comando</span>
                   </button>
                 </div>
-                <pre><code>chmod +x anibr-cinema-edition/packaging/build-debian.sh && ./anibr-cinema-edition/packaging/build-debian.sh</code></pre>
+                <pre><code>git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-debian.sh && ./anibr-cinema-edition/packaging/build-debian.sh</code></pre>
               </div>
             </div>
 
@@ -573,13 +578,13 @@
               <div class="cmd-card">
                 <div class="cmd-head">
                   <span>GERAR .RPM E .APPIMAGE DO CÓDIGO-FONTE</span>
-                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-fedora.sh && ./anibr-cinema-edition/packaging/build-fedora.sh">
+                  <button type="button" class="copy-cmd-btn" data-copy="git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-fedora.sh && ./anibr-cinema-edition/packaging/build-fedora.sh">
                     <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
                     <span class="copy-label">Copiar comando</span>
                   </button>
                 </div>
-                <pre><code>chmod +x anibr-cinema-edition/packaging/build-fedora.sh && ./anibr-cinema-edition/packaging/build-fedora.sh</code></pre>
+                <pre><code>git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-fedora.sh && ./anibr-cinema-edition/packaging/build-fedora.sh</code></pre>
               </div>
             </div>
 
@@ -609,25 +614,25 @@
               <div class="cmd-card">
                 <div class="cmd-head">
                   <span>COMPILAR E INSTALAR VIA MAKEPKG</span>
-                  <button type="button" class="copy-cmd-btn" data-copy="cd anibr-cinema-edition/packaging/arch && makepkg -si">
+                  <button type="button" class="copy-cmd-btn" data-copy="git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR/anibr-cinema-edition/packaging/arch && makepkg -si">
                     <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
                     <span class="copy-label">Copiar comando</span>
                   </button>
                 </div>
-                <pre><code>cd anibr-cinema-edition/packaging/arch && makepkg -si</code></pre>
+                <pre><code>git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR/anibr-cinema-edition/packaging/arch && makepkg -si</code></pre>
               </div>
 
               <div class="cmd-card">
                 <div class="cmd-head">
                   <span>OU BUILD COMPLETO AUTOMATIZADO</span>
-                  <button type="button" class="copy-cmd-btn" data-copy="chmod +x anibr-cinema-edition/packaging/build-arch.sh && ./anibr-cinema-edition/packaging/build-arch.sh">
+                  <button type="button" class="copy-cmd-btn" data-copy="git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-arch.sh && ./anibr-cinema-edition/packaging/build-arch.sh">
                     <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
                     <span class="copy-label">Copiar comando</span>
                   </button>
                 </div>
-                <pre><code>chmod +x anibr-cinema-edition/packaging/build-arch.sh && ./anibr-cinema-edition/packaging/build-arch.sh</code></pre>
+                <pre><code>git clone https://github.com/AngeLZinS2/AniBR.git && cd AniBR && chmod +x anibr-cinema-edition/packaging/build-arch.sh && ./anibr-cinema-edition/packaging/build-arch.sh</code></pre>
               </div>
             </div>
 
@@ -642,7 +647,7 @@
 
       <div class="download-footer-links reveal" data-delay="2">
         <a class="download-help" href="#fontes">Já instalou? Aprenda a adicionar suas fontes ↓</a>
-        <a class="source-link" href="https://github.com/AngeLZinS2/AniPT" target="_blank" rel="noopener noreferrer">Conheça o projeto e releases no GitHub <span aria-hidden="true">↗</span></a>
+        <a class="source-link" href="https://github.com/AngeLZinS2/AniBR" target="_blank" rel="noopener noreferrer">Conheça o projeto e releases no GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
@@ -761,7 +766,7 @@
           </h3>
           <div class="faq-panel" id="faq-panel-3" role="region" aria-labelledby="faq-btn-3" hidden>
             <div class="faq-panel-inner">
-              <p>Baixe o ZIP, extraia todos os arquivos e abra o AniBR.exe. Ela dispensa o instalador e utiliza o WebView2 do Windows, assim como a versão instalada. Os dados continuam salvos no dispositivo.</p>
+              <p>Baixe o ZIP, extraia todos os arquivos, entre na pasta Portable e abra o AniBR.exe. Ela dispensa o instalador e utiliza o WebView2 do Windows, assim como a versão instalada. Os dados continuam salvos no dispositivo.</p>
             </div>
           </div>
         </div>
@@ -807,7 +812,7 @@
     </a>
     <p class="footer-credit">Desenvolvido por Angelo Neri.<br><span>Anime é só o começo · アニメ・シネマ</span></p>
     <div class="footer-links">
-      <a href="https://github.com/AngeLZinS2/AniPT" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <a href="https://github.com/AngeLZinS2/AniBR" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       <a href="https://www.linkedin.com/in/angelo-neri-3921a72b9/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
     </div>
   </footer>

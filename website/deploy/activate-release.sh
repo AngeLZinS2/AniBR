@@ -12,11 +12,13 @@ test ! -e "$base/current" || test -L "$base/current"
 mkdir "$target"
 tar -xzf "$base/incoming/anibr-vps-site.tar.gz" -C "$target"
 
-# Keep published versioned downloads available without replacing new files.
-if test -d "$base/current/downloads"; then
-  mkdir -p "$target/downloads"
-  cp -a --no-clobber "$base/current/downloads/." "$target/downloads/"
-fi
+# Keep published versioned downloads, assets, and licenses available without replacing new files.
+for dir in downloads assets licenses; do
+  if test -d "$base/current/$dir"; then
+    mkdir -p "$target/$dir"
+    cp -a --no-clobber "$base/current/$dir/." "$target/$dir/"
+  fi
+done
 test -s "$target/index.html"
 test -s "$target/assets/anibr-showcase.mp4"
 test -s "$target/downloads/SHA256SUMS.txt"

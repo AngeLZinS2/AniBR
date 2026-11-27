@@ -1088,7 +1088,57 @@ h2 span {
 .demo-caption-right {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.36);
+  background: rgba(109, 74, 255, 0.16);
+  color: #f3eeff;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.sound-toggle:hover {
+  background: rgba(255, 42, 95, 0.22);
+  border-color: rgba(255, 42, 95, 0.55);
+  color: #fff;
+}
+
+.sound-toggle[aria-pressed="true"] {
+  background: rgba(0, 229, 255, 0.16);
+  border-color: rgba(0, 229, 255, 0.55);
+  color: #9bf6ff;
+}
+
+.sound-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.sound-toggle .icon-unmuted {
+  display: none;
+}
+
+.sound-toggle[aria-pressed="true"] .icon-muted {
+  display: none;
+}
+
+.sound-toggle[aria-pressed="true"] .icon-unmuted {
+  display: inline;
 }
 
 .caption-divider {

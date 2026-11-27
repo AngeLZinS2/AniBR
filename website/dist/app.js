@@ -158,12 +158,39 @@
   function initVideoShowcase() {
     const video = document.getElementById('demo-video');
     const playButton = document.getElementById('play-demo');
+    const soundButton = document.getElementById('sound-demo');
     const videoStatus = document.getElementById('video-status');
     if (!video || !playButton) return;
 
     const setStatus = (msg) => {
       if (videoStatus) videoStatus.textContent = msg;
     };
+
+    const syncSoundButton = () => {
+      if (!soundButton) return;
+      const isSoundOn = !video.muted && video.volume > 0;
+      soundButton.setAttribute('aria-pressed', String(isSoundOn));
+      soundButton.setAttribute('aria-label', isSoundOn ? 'Silenciar demonstração' : 'Ativar som da demonstração');
+      const label = soundButton.querySelector('.sound-label');
+      if (label) label.textContent = isSoundOn ? 'Silenciar' : 'Ativar som';
+    };
+
+    if (soundButton) {
+      soundButton.addEventListener('click', () => {
+        const nextMuted = !video.muted;
+        video.muted = nextMuted;
+        if (!nextMuted && video.volume === 0) {
+          video.volume = 1;
+        }
+        if (!nextMuted && video.paused) {
+          video.play().catch(() => {});
+        }
+        syncSoundButton();
+        setStatus(nextMuted ? 'Áudio da demonstração silenciado.' : 'Áudio da demonstração ativado.');
+      });
+      video.addEventListener('volumechange', syncSoundButton);
+      syncSoundButton();
+    }
 
     playButton.addEventListener('click', async () => {
       playButton.hidden = true;
@@ -192,17 +219,30 @@
 
     if (video.autoplay) {
       video.muted = true;
-      const playPromise = video.play();
-      if (playPromise && typeof playPromise.then === 'function') {
-        playPromise
-          .then(() => {
-            playButton.hidden = true;
-          })
-          .catch(() => {
-            playButton.hidden = false;
-            setStatus('Toque para assistir à demonstração.');
-          });
-      }
+      syncSoundButton();
+      const attemptAutoplay = () => {
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              playButton.hidden = true;
+            })
+            .catch(() => {
+              playButton.hidden = false;
+              setStatus('Toque para assistir à demonstração.');
+            });
+        }
+      };
+      attemptAutoplay();
+      video.addEventListener(
+        'canplay',
+        () => {
+          if (video.paused && video.muted && video.currentTime === 0) {
+            attemptAutoplay();
+          }
+        },
+        { once: true }
+      );
     }
   }
 
