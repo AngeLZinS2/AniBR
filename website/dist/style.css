@@ -457,8 +457,8 @@ h1, h2, h3, h4, p {
   position: relative;
   overflow: clip;
   isolation: isolate;
-  padding: 72px 0 92px;
-  min-height: min(820px, calc(100svh - 78px));
+  padding: 56px 0 64px;
+  min-height: min(760px, calc(100svh - 78px));
   display: flex;
   align-items: center;
 }
@@ -482,29 +482,54 @@ h1, h2, h3, h4, p {
   inset: -20%;
   opacity: 0.08;
   background: repeating-conic-gradient(
-    from 0deg at 56% 52%,
+    from 0deg at 72% 50%,
     rgba(255, 255, 255, 0.55) 0deg 0.45deg,
     transparent 0.45deg 6deg
   );
-  -webkit-mask-image: radial-gradient(circle at 56% 52%, transparent 24%, #000 72%);
-  mask-image: radial-gradient(circle at 56% 52%, transparent 24%, #000 72%);
+  -webkit-mask-image: radial-gradient(circle at 72% 50%, transparent 24%, #000 72%);
+  mask-image: radial-gradient(circle at 72% 50%, transparent 24%, #000 72%);
 }
 
 .hero-vignette {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(6, 6, 13, 0.35) 0%, rgba(6, 6, 13, 0.05) 38%, rgba(6, 6, 13, 0.65) 84%, #06060d 100%),
-    linear-gradient(90deg, rgba(6, 6, 13, 0.82) 0%, rgba(6, 6, 13, 0.38) 46%, rgba(6, 6, 13, 0.25) 100%);
+    linear-gradient(180deg, rgba(6, 6, 13, 0.25) 0%, rgba(6, 6, 13, 0) 14%, rgba(6, 6, 13, 0) 88%, #06060d 100%),
+    linear-gradient(90deg, rgba(6, 6, 13, 0.9) 0%, rgba(6, 6, 13, 0.74) 35%, rgba(6, 6, 13, 0.24) 48%, rgba(6, 6, 13, 0) 58%);
 }
 
 .hero-grid {
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "header portal"
+    "cta    portal";
+  column-gap: 48px;
+  row-gap: 0;
   align-items: center;
-  gap: 54px;
+}
+
+.hero-header {
+  grid-area: header;
+  align-self: end;
+  min-width: 0;
+}
+
+.hero-portal-slot {
+  grid-area: portal;
+  align-self: center;
+  width: 100%;
+  height: clamp(460px, 58vh, 560px);
+  pointer-events: none;
+}
+
+.hero-cta-group {
+  grid-area: cta;
+  align-self: start;
+  min-width: 0;
 }
 
 .hero-eyebrow-row {
@@ -578,6 +603,10 @@ h1, h2, h3, h4, p {
 .hero-copy strong {
   color: #fff;
   font-weight: 700;
+}
+
+.hero-copy-mobile {
+  display: none;
 }
 
 .hero-actions {
@@ -668,9 +697,80 @@ h1, h2, h3, h4, p {
 .dot-cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 
 /* =========================================================================
-   INTERACTIVE 3D HOLOGRAPHIC ANIBR DISPLAY
+   EXPERIÊNCIA — INTERACTIVE 3D HOLOGRAPHIC ANIBR VIEWER
    ========================================================================= */
-.hero-showcase-col {
+.experience-visor {
+  position: relative;
+  margin-top: 56px;
+  padding: 44px 40px;
+  border-radius: 24px;
+  background: linear-gradient(155deg, rgba(16, 15, 32, 0.88), rgba(10, 9, 20, 0.94));
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+}
+
+.experience-visor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.68fr) minmax(0, 1.32fr);
+  gap: 44px;
+  align-items: center;
+}
+
+.experience-visor-copy {
+  min-width: 0;
+}
+
+.experience-visor-copy h3 {
+  margin: 0 0 14px;
+  font-size: clamp(24px, 2.7vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+
+.experience-visor-copy h3 span {
+  background: linear-gradient(105deg, #d7c7ff, #ff7aa0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.experience-visor-copy > p:not(.eyebrow) {
+  margin: 0 0 22px;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  line-height: 1.75;
+}
+
+.visor-highlights {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.visor-highlights li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  line-height: 1.5;
+}
+
+.visor-highlights .trust-dot {
+  transform: translateY(-1px);
+}
+
+.visor-highlights strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.experience-visor-stage {
   min-width: 0;
 }
 
@@ -785,9 +885,418 @@ h1, h2, h3, h4, p {
   opacity: 1;
 }
 
+/* =========================================================================
+   AUTHENTIC DESKTOP WELCOME ("OLÁ") PREVIEW (SCOPED TO .holo-welcome-host)
+   ========================================================================= */
+.holo-welcome-host {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.42s var(--ease), visibility 0.42s;
+}
+
+.holo-welcome-host.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.holo-welcome-host[data-playing="false"] * {
+  animation-play-state: paused !important;
+}
+
+.holo-welcome-host .welcome-demo-stage {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  transform: scale(var(--welcome-scale, 0.5));
+  transform-origin: top left;
+  isolation: isolate;
+  overflow: hidden;
+  background: #09080e;
+  color: #f6f2ff;
+  font-family: var(--font-sans);
+  display: flex;
+  flex-direction: column;
+  --welcome-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  user-select: none;
+}
+
+.holo-welcome-host .welcome-demo-stage * {
+  box-sizing: border-box;
+}
+
+.holo-welcome-host .welcome-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -3;
+}
+
+.holo-welcome-host .welcome-aura {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(85px);
+  opacity: 0.37;
+  animation: anibr-welcome-drift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.holo-welcome-host .aura-one {
+  width: 65%;
+  height: 82%;
+  background: radial-gradient(ellipse, #7436dc, transparent 65%);
+  left: -28%;
+  top: -25%;
+}
+
+.holo-welcome-host .aura-two {
+  width: 70%;
+  height: 90%;
+  background: radial-gradient(ellipse, #6a24a8, transparent 60%);
+  right: -35%;
+  bottom: -38%;
+  animation-delay: -9s;
+}
+
+.holo-welcome-host .welcome-orbit {
+  position: absolute;
+  inset: 10% -25%;
+  border: 1px solid #ac83ff0c;
+  border-radius: 50%;
+  transform: rotate(-30deg);
+  box-shadow: 0 0 0 100px #ac83ff03, 0 0 0 200px #ac83ff02;
+}
+
+.holo-welcome-host .welcome-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(#a878ff05 1px, transparent 1px), linear-gradient(90deg, #a878ff05 1px, transparent 1px);
+  background-size: 84px 84px;
+  -webkit-mask-image: linear-gradient(transparent, #0008, transparent);
+  mask-image: linear-gradient(transparent, #0008, transparent);
+}
+
+.holo-welcome-host .welcome-atmosphere > i {
+  position: absolute;
+  left: calc(6% + var(--star) * 8%);
+  top: calc(10% + var(--star) * 6%);
+  width: 2px;
+  height: 2px;
+  background: #c6a3ff;
+  box-shadow: 0 0 12px #b58cff;
+  border-radius: 50%;
+  opacity: 0.35;
+  animation: anibr-welcome-star 5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--star) * -0.7s);
+}
+
+.holo-welcome-host .welcome-reel-mask {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.holo-welcome-host .welcome-reels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0;
+  contain: strict;
+}
+
+.holo-welcome-host .welcome-mosaic,
+.holo-welcome-host .welcome-mosaic-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+.holo-welcome-host .welcome-reels::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, #1c093155, #17072311, #17072344);
+  pointer-events: none;
+}
+
+.holo-welcome-host .welcome-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28px 52px;
+  gap: 24px;
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+.holo-welcome-host .welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+
+.holo-welcome-host .welcome-brand img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.holo-welcome-host .welcome-demo-header > span:nth-child(2) {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #8e849f;
+}
+
+.holo-welcome-host .welcome-skip-intro {
+  background: transparent;
+  border: 1px solid #ffffff1a;
+  color: #c6bdd5;
+  border-radius: 99px;
+  padding: 8px 16px;
+  font-size: 12px;
+}
+
+.holo-welcome-host .welcome-demo-scene {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 18px 64px 36px;
+}
+
+.holo-welcome-host .welcome-demo-intro {
+  text-align: center;
+  width: min(100%, 1000px);
+  position: relative;
+  text-shadow: 0 4px 40px #090410, 0 0 80px #090410;
+  animation: anibr-welcome-arrive 1.5s var(--welcome-ease) both;
+}
+
+.holo-welcome-host .welcome-eyebrow {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #b899df;
+  font-weight: 600;
+}
+
+.holo-welcome-host .welcome-hello-wrap {
+  position: relative;
+  margin: 14px 0 18px;
+}
+
+.holo-welcome-host .welcome-hello-readable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.holo-welcome-host .welcome-hello-vector {
+  display: block;
+  width: 540px;
+  height: auto;
+  margin: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 35px #b676ff35) drop-shadow(0 4px 20px #08030d);
+  animation: anibr-hello-float 7s 3s ease-in-out infinite;
+}
+
+.holo-welcome-host .hello-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  visibility: hidden;
+  animation-duration: 9s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+.holo-welcome-host .hello-o { animation-name: anibr-hello-o-loop; }
+.holo-welcome-host .hello-l { animation-name: anibr-hello-l-loop; }
+.holo-welcome-host .hello-a { animation-name: anibr-hello-a-loop; }
+.holo-welcome-host .hello-accent { animation-name: anibr-hello-accent-loop; }
+
+.holo-welcome-host .hello-dot {
+  transform: scale(0);
+  transform-origin: 433px 184px;
+  animation: anibr-hello-dot-loop 9s ease-in-out infinite;
+}
+
+.holo-welcome-host .hello-ink-purple {
+  animation: anibr-hello-ink-glow 6s 3s ease-in-out infinite alternate;
+}
+
+.holo-welcome-host .welcome-lead {
+  margin: 0;
+  font-size: 16px;
+  color: #b4a9c5;
+  animation: anibr-welcome-arrive 1s 0.65s both;
+}
+
+.holo-welcome-host .welcome-choice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 26px;
+}
+
+.holo-welcome-host .welcome-continue {
+  align-items: center;
+  background-image: linear-gradient(144deg, #af40ff, #7851ed 50%, #d488bd);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 15px 30px -5px #9741fc26;
+  color: #fff;
+  display: flex;
+  justify-content: center;
+  line-height: 1;
+  width: 230px;
+  min-height: 52px;
+  padding: 1px;
+}
+
+.holo-welcome-host .welcome-continue > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #20132f;
+  padding: 17px 22px;
+  border-radius: 11px;
+  width: 100%;
+  height: 100%;
+  font-size: 13px;
+}
+
+.holo-welcome-host .welcome-continue b {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.holo-welcome-host .welcome-begin {
+  color: #eee6fa;
+  border: 1px solid #b58cf63b;
+  border-radius: 99px;
+  background: #160d24b8;
+  backdrop-filter: blur(10px);
+  padding: 12px 24px;
+  font-size: 13px;
+}
+
+.holo-welcome-host .welcome-begin span {
+  display: inline-block;
+  margin-left: 12px;
+}
+
+.holo-welcome-host .welcome-direct-note {
+  font-size: 12px;
+  color: #c5b8d6;
+  margin: 16px 0 0;
+}
+
+.holo-welcome-host .welcome-demo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 52px;
+  flex-shrink: 0;
+}
+
+.holo-welcome-host .welcome-demo-footer > span {
+  font-size: 8px;
+  letter-spacing: 1.6px;
+  color: #64576f;
+}
+
+.holo-welcome-host .welcome-steps {
+  display: flex;
+  gap: 8px;
+}
+
+.holo-welcome-host .welcome-steps i {
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: #4f3f60;
+}
+
+.holo-welcome-host .welcome-steps i.active {
+  width: 24px;
+  background: #c095ff;
+  box-shadow: 0 0 12px #b885ff44;
+}
+
+@keyframes anibr-welcome-arrive {
+  from { opacity: 0; transform: translateY(20px); filter: blur(8px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes anibr-welcome-drift {
+  to { transform: translate(8%, 10%) scale(1.2); }
+}
+
+@keyframes anibr-welcome-star {
+  to { opacity: 0.1; transform: translateY(-18px); }
+}
+
+@keyframes anibr-hello-o-loop {
+  0%, 100% { stroke-dashoffset: 1; visibility: hidden; }
+  18%, 88% { stroke-dashoffset: 0; visibility: visible; }
+}
+
+@keyframes anibr-hello-l-loop {
+  0%, 13%, 90%, 100% { stroke-dashoffset: 1; visibility: hidden; }
+  28%, 80% { stroke-dashoffset: 0; visibility: visible; }
+}
+
+@keyframes anibr-hello-a-loop {
+  0%, 23%, 82%, 100% { stroke-dashoffset: 1; visibility: hidden; }
+  39%, 70% { stroke-dashoffset: 0; visibility: visible; }
+}
+
+@keyframes anibr-hello-accent-loop {
+  0%, 36%, 71%, 100% { stroke-dashoffset: 1; visibility: hidden; }
+  44%, 67% { stroke-dashoffset: 0; visibility: visible; }
+}
+
+@keyframes anibr-hello-dot-loop {
+  0%, 42%, 68%, 100% { transform: scale(0); }
+  48%, 64% { transform: scale(1); }
+}
+
+@keyframes anibr-hello-float {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-6px) rotate(0.5deg); }
+}
+
+@keyframes anibr-hello-ink-glow {
+  from { stop-color: #af79ff; }
+  to { stop-color: #e4a2ed; }
+}
+
 .holo-sheen {
   position: absolute;
   inset: 0;
+  z-index: 3;
   pointer-events: none;
   background: radial-gradient(
     circle at var(--mx, 50%) var(--my, 35%),
@@ -801,6 +1310,7 @@ h1, h2, h3, h4, p {
 .holo-scanline {
   position: absolute;
   inset: 0;
+  z-index: 3;
   pointer-events: none;
   background: repeating-linear-gradient(
     to bottom,
@@ -2297,7 +2807,7 @@ h2 span {
 /* =========================================================================
    RESPONSIVE BREAKPOINTS (1040px, 860px, 640px / 390px)
    ========================================================================= */
-@media (max-width: 1240px) {
+@media (max-width: 1380px) {
   .jp-watermark {
     display: none;
   }
@@ -2306,12 +2816,15 @@ h2 span {
 @media (max-width: 1040px) {
   .hero {
     min-height: auto;
-    padding: 52px 0 68px;
+    padding: 48px 0 64px;
   }
 
   .hero-grid {
-    grid-template-columns: 1fr;
-    gap: 40px;
+    column-gap: 32px;
+  }
+
+  .hero-portal-slot {
+    height: clamp(400px, 52vh, 500px);
   }
 
   .hero-copy {
@@ -2321,6 +2834,11 @@ h2 span {
   .section-heading {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+
+  .experience-visor-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
   }
 
   .feature-layout {
@@ -2336,6 +2854,49 @@ h2 span {
 }
 
 @media (max-width: 960px) {
+  .hero {
+    min-height: auto;
+    padding: 36px 0 56px;
+  }
+
+  .hero-vignette {
+    background:
+      linear-gradient(180deg, rgba(6, 6, 13, 0.25) 0%, rgba(6, 6, 13, 0) 20%, rgba(6, 6, 13, 0) 82%, #06060d 100%);
+  }
+
+  .hero-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas:
+      "header"
+      "portal"
+      "cta";
+    gap: 20px;
+  }
+
+  .hero-header,
+  .hero-cta-group {
+    align-self: auto;
+    padding: 18px 18px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(6, 6, 13, 0.8), rgba(6, 6, 13, 0.58));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .hero-portal-slot {
+    height: clamp(250px, 68vw, 330px);
+  }
+
+  .hero-actions {
+    margin-top: 0;
+  }
+
+  .hero-trust {
+    margin-top: 18px;
+  }
+
   .holo-stage {
     padding: 4px 0 0;
   }
@@ -2394,7 +2955,7 @@ h2 span {
   }
 
   .header-inner {
-    height: 68px;
+    height: 56px;
   }
 
   .brand-name {
@@ -2406,25 +2967,62 @@ h2 span {
   }
 
   .hero {
-    padding: 36px 0 54px;
+    padding: 12px 0 36px;
+  }
+
+  .hero-grid {
+    gap: 10px;
+  }
+
+  .hero-header,
+  .hero-cta-group {
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+
+  .hero-eyebrow-row {
+    margin-bottom: 10px;
+    gap: 8px;
   }
 
   .eyebrow-pill {
     font-size: 9.5px;
     letter-spacing: 0.12em;
-    padding: 6px 11px;
+    padding: 4px 10px;
   }
 
   .hero-title {
-    font-size: clamp(34px, 10vw, 44px);
+    font-size: clamp(30px, 8.4vw, 35px);
+    line-height: 1.05;
   }
 
   .hero-copy {
-    font-size: 14.5px;
+    margin-top: 10px;
+    font-size: 13.5px;
+    line-height: 1.48;
+  }
+
+  .hero-copy-full {
+    display: none;
+  }
+
+  .hero-copy-mobile {
+    display: inline;
+  }
+
+  .hero-portal-slot {
+    height: clamp(248px, 64vw, 276px);
   }
 
   .hero-actions {
     flex-direction: column;
+    gap: 10px;
+  }
+
+  .hero-trust {
+    margin-top: 12px;
+    gap: 6px 14px;
+    font-size: 11.5px;
   }
 
   .hero-actions .button,
@@ -2478,6 +3076,12 @@ h2 span {
 
   .bento-card {
     padding: 22px;
+  }
+
+  .experience-visor {
+    margin-top: 38px;
+    padding: 28px 18px;
+    border-radius: 20px;
   }
 
   .download-section {
@@ -2573,5 +3177,9 @@ h2 span {
   .js-ready .reveal {
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  .holo-welcome-host {
+    display: none !important;
   }
 }

@@ -1,6 +1,6 @@
 # AniBR (Arch Linux Packaging)
 
-Pacote nativo Arch Linux (`PKGBUILD`) para o **AniBR** (`v0.3.12`, binário `anipt`, identificador `br.com.anipt.desktop`).
+Pacote nativo Arch Linux (`PKGBUILD`) para o **AniBR** (`v0.3.13`, binário `anipt`, identificador `br.com.anipt.desktop`).
 
 Compatível com **Arch Linux**, **EndeavourOS**, **Manjaro**, **CachyOS** e **Garuda Linux** (`x86_64` e `aarch64`).
 

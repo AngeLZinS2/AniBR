@@ -1,11 +1,11 @@
-# Maintainer: AniBR contributors <https://github.com/AngeLZinS2/AniPT>
+# Maintainer: AniBR contributors <https://github.com/AngeLZinS2/AniBR>
 
 pkgname=anibr-cinema-os
-pkgver=0.3.12
+pkgver=0.3.13
 pkgrel=1
 pkgdesc="AniBR: desktop anime catalog, player, and torrent streamer (Tauri v2)"
 arch=('x86_64' 'aarch64')
-url="https://github.com/AngeLZinS2/AniPT"
+url="https://github.com/AngeLZinS2/AniBR"
 license=('MIT')
 depends=(
   'webkit2gtk-4.1'

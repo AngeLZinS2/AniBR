@@ -29,7 +29,7 @@
     "active": true,
     "targets": "all",
     "publisher": "Angelo Neri",
-    "homepage": "https://github.com/AngeLZinS2/AniPT",
+    "homepage": "https://github.com/AngeLZinS2/AniBR",
     "category": "Video",
     "shortDescription": "AniBR — Streaming e catálogo de animes em português no desktop",
     "longDescription": "AniBR é um aplicativo desktop nativo para explorar, organizar e assistir animes em português com catálogo integrado, histórico local em SQLite, player com legendas ASS/MKV e suporte a fontes externas.",

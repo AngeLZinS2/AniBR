@@ -1,4 +1,4 @@
-# Guia de Instalação e Compilação — AniBR (`v0.3.12`)
+# Guia de Instalação e Compilação — AniBR (`v0.3.13`)
 
 Este guia traz os comandos prontos para instalar ou compilar o **AniBR** (`productName: AniBR`, binário `anipt`, identificador `br.com.anipt.desktop`) no **macOS** e no **Linux** (**Debian/Ubuntu**, **Fedora** e **Arch Linux**).
 
@@ -14,8 +14,8 @@ Este guia traz os comandos prontos para instalar ou compilar o **AniBR** (`produ
   ```
 - Repositório clonado:
   ```bash
-  git clone https://github.com/AngeLZinS2/AniPT.git
-  cd AniPT/anibr-cinema-edition
+  git clone https://github.com/AngeLZinS2/AniBR.git
+  cd AniBR/anibr-cinema-edition
   ```
 
 ---
@@ -25,8 +25,8 @@ Este guia traz os comandos prontos para instalar ou compilar o **AniBR** (`produ
 ### Instalar a partir do `.dmg`
 
 1. Baixe o instalador correspondente à sua arquitetura nos Releases do GitHub:
-   - Apple Silicon (M1–M4): `AniBR-v0.3.12-macos-apple-silicon.dmg`
-   - Intel (x86_64): `AniBR-v0.3.12-macos-intel.dmg`
+   - Apple Silicon (M1–M4): `AniBR-v0.3.13-macos-apple-silicon.dmg`
+   - Intel (x86_64): `AniBR-v0.3.13-macos-intel.dmg`
 2. Abra o `.dmg` e arraste **AniBR.app** para a pasta **Aplicativos (`/Applications`)**.
 3. **Gatekeeper (builds locais / sem notarização Apple Developer ID):** se o macOS bloquear a abertura ou mostrar aviso de aplicativo não verificado, remova o atributo de quarentena no Terminal:
    ```bash
@@ -156,7 +156,7 @@ makepkg -si
 ### Instalar um pacote `.pkg.tar.zst` pré-compilado
 
 ```bash
-sudo pacman -U ./anibr-cinema-os-0.3.12-1-*.pkg.tar.zst
+sudo pacman -U ./anibr-cinema-os-0.3.13-1-*.pkg.tar.zst
 ```
 
 ### Compilar com o script automatizado (`.pkg.tar.zst` e opcional `.AppImage`)

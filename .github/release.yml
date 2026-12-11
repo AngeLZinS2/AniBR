@@ -1,0 +1,25 @@
+changelog:
+  categories:
+    - title: 🚀 Novidades e Recursos
+      labels:
+        - feat
+        - feature
+        - enhancement
+    - title: 🐛 Correções
+      labels:
+        - fix
+        - bug
+        - bugfix
+    - title: 📦 Empacotamento, Multi-OS & CI/CD
+      labels:
+        - build
+        - ci
+        - packaging
+        - release
+    - title: 📚 Documentação
+      labels:
+        - docs
+        - documentation
+    - title: 🔧 Outras Mudanças
+      labels:
+        - "*"

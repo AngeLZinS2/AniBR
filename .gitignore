@@ -21,6 +21,7 @@ bin/
 !config/config.yaml.example
 !website/deploy/compose.yaml
 !.github/workflows/*.yml
+!.github/release.yml
 local_config.yaml
 scratch.go
 

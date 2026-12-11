@@ -39,6 +39,8 @@
       this.embers = [];
       this.skyline = [];
       this.stars = [];
+      this.portalSlot = document.getElementById('hero-portal-slot');
+      this.slot = null;
 
       this.initSceneData();
       this.resize();
@@ -121,6 +123,26 @@
       };
     }
 
+    measureSlot() {
+      if (!this.portalSlot) {
+        this.slot = null;
+        return;
+      }
+      const cRect = this.canvas.getBoundingClientRect();
+      const sRect = this.portalSlot.getBoundingClientRect();
+      if (sRect.width > 10 && sRect.height > 10 && cRect.width > 10 && cRect.height > 10) {
+        this.slot = {
+          cx: sRect.left - cRect.left + sRect.width * 0.5,
+          top: sRect.top - cRect.top,
+          bottom: sRect.bottom - cRect.top,
+          width: sRect.width,
+          height: sRect.height
+        };
+      } else {
+        this.slot = null;
+      }
+    }
+
     resize() {
       const rect = this.canvas.getBoundingClientRect();
       this.width = Math.max(1, Math.round(rect.width || window.innerWidth));
@@ -130,6 +152,8 @@
       this.canvas.width = Math.round(this.width * this.dpr);
       this.canvas.height = Math.round(this.height * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+      this.measureSlot();
 
       if (!this.running) {
         this.renderFrame(0);
@@ -152,6 +176,28 @@
       window.addEventListener('pointermove', onPointerMove, { passive: true });
       window.addEventListener('scroll', onScroll, { passive: true });
       window.addEventListener('resize', () => this.resize(), { passive: true });
+
+      if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(() => {
+          this.measureSlot();
+          if (!this.running) {
+            this.renderFrame(0);
+          }
+        });
+        ro.observe(this.canvas);
+        if (this.portalSlot) {
+          ro.observe(this.portalSlot);
+        }
+      }
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          this.measureSlot();
+          if (!this.running) {
+            this.renderFrame(0);
+          }
+        });
+      }
 
       if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver(
@@ -214,8 +260,8 @@
     }
 
     // True 3D perspective camera projection
-    project(x, y, z, fov, cx, cy) {
-      const depth = z - this.camScroll * 2.2;
+    project(x, y, z, fov, cx, cy, lockDepth = false) {
+      const depth = lockDepth ? z : z - this.camScroll * 0.45;
       if (depth <= 0.35) return null;
       const scale = fov / depth;
       return {
@@ -232,20 +278,43 @@
       const h = this.height;
       if (w < 2 || h < 2) return;
 
-      // Smooth spring damping on camera
-      const lerp = dt > 0 ? Math.min(1, dt * 5.2) : 1;
-      this.camX += (this.mouseX * 0.95 - this.camX) * lerp;
-      this.camY += (this.mouseY * 0.42 - this.camY) * lerp;
-      this.camScroll += (this.scrollNorm - this.camScroll) * lerp;
+      if (prefersReducedMotion.matches) {
+        this.camX = 0;
+        this.camY = 0;
+        this.camScroll = 0;
+      } else {
+        // Smooth spring damping on camera
+        const lerp = dt > 0 ? Math.min(1, dt * 5.2) : 1;
+        this.camX += (this.mouseX * 0.65 - this.camX) * lerp;
+        this.camY += (this.mouseY * 0.3 - this.camY) * lerp;
+        this.camScroll += (this.scrollNorm - this.camScroll) * lerp;
+      }
 
-      const horizonY = h * 0.62 - this.camY * 22 - this.camScroll * 38;
-      // Place vanishing point slightly right-of-center on desktop to frame hero cleanly
-      const centerX = (w >= 960 ? w * 0.56 : w * 0.5) - this.camX * 26;
-      const fov = Math.min(w, h) * 0.88;
+      if (!this.slot && this.portalSlot) {
+        this.measureSlot();
+      }
+
+      let horizonY;
+      let centerX;
+      let fov;
+
+      if (this.slot) {
+        const scale = Math.min((this.slot.width * 0.88) / 6.7, (this.slot.height * 0.84) / 5.75);
+        fov = Math.max(120, scale * 8.4);
+        const maxShiftX = Math.min(14, this.slot.width * 0.025);
+        const maxShiftY = Math.min(10, this.slot.height * 0.025);
+        const scrollShiftY = Math.min(18, this.camScroll * 16);
+        centerX = this.slot.cx - this.camX * maxShiftX;
+        horizonY = this.slot.top + this.slot.height * 0.55 - this.camY * maxShiftY - scrollShiftY;
+      } else {
+        horizonY = h * 0.62 - this.camY * 22 - this.camScroll * 38;
+        centerX = (w >= 960 ? w * 0.56 : w * 0.5) - this.camX * 26;
+        fov = Math.min(w, h) * 0.88;
+      }
 
       ctx.clearRect(0, 0, w, h);
 
-      this.drawSkyAndEclipse(ctx, w, h, centerX, horizonY);
+      this.drawSkyAndEclipse(ctx, w, h, centerX, horizonY, fov);
       this.drawStars(ctx, w, h, centerX, horizonY);
       this.drawSkyline(ctx, w, h, centerX, horizonY);
       this.drawCyberGrid(ctx, w, h, centerX, horizonY, fov);
@@ -254,7 +323,7 @@
       this.updateAndDrawPetals(ctx, dt, centerX, horizonY, fov);
     }
 
-    drawSkyAndEclipse(ctx, w, h, cx, hy) {
+    drawSkyAndEclipse(ctx, w, h, cx, hy, fov) {
       // Deep obsidian-to-indigo sky gradient
       const sky = ctx.createLinearGradient(0, 0, 0, h);
       sky.addColorStop(0, '#05050b');
@@ -275,7 +344,9 @@
       ctx.fillRect(0, 0, w, h);
 
       // Stylized Neo-Tokyo Crimson Eclipse Sun behind Torii Gate
-      const sunR = Math.min(w, h) * 0.145;
+      const sunR = this.slot
+        ? Math.min(this.slot.width * 0.24, this.slot.height * 0.23, fov * 0.21)
+        : Math.min(w, h) * 0.145;
       const sunY = hy - sunR * 0.62;
       ctx.save();
       const sunGrad = ctx.createLinearGradient(cx, sunY - sunR, cx, sunY + sunR);
@@ -429,10 +500,10 @@
     drawToriiGate3D(ctx, cx, hy, fov) {
       const z = 8.4;
       const floorY = 2.45;
-      const pBaseL = this.project(-2.35, floorY, z, fov, cx, hy);
-      const pBaseR = this.project(2.35, floorY, z, fov, cx, hy);
-      const pTopL = this.project(-2.1, -2.55, z, fov, cx, hy);
-      const pTopR = this.project(2.1, -2.55, z, fov, cx, hy);
+      const pBaseL = this.project(-2.35, floorY, z, fov, cx, hy, true);
+      const pBaseR = this.project(2.35, floorY, z, fov, cx, hy, true);
+      const pTopL = this.project(-2.1, -2.55, z, fov, cx, hy, true);
+      const pTopR = this.project(2.1, -2.55, z, fov, cx, hy, true);
       if (!pBaseL || !pBaseR || !pTopL || !pTopR) return;
 
       const s = pBaseL.scale;
@@ -707,31 +778,90 @@
     const titleEl = document.getElementById('holo-screen-title');
     let frontIsA = true;
 
+    const resetTransform = () => {
+      active = false;
+      targetRx = 0;
+      targetRy = 0;
+      curRx = 0;
+      curRy = 0;
+      targetMx = 50;
+      targetMy = 35;
+      curMx = 50;
+      curMy = 35;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      card.style.setProperty('--rx', '0deg');
+      card.style.setProperty('--ry', '0deg');
+      card.style.setProperty('--mx', '50%');
+      card.style.setProperty('--my', '35%');
+      for (const badge of badges) {
+        badge.style.setProperty('--bx', '0px');
+        badge.style.setProperty('--by', '0px');
+      }
+    };
+
+    if (prefersReducedMotion.addEventListener) {
+      prefersReducedMotion.addEventListener('change', () => {
+        if (prefersReducedMotion.matches) {
+          resetTransform();
+        }
+      });
+    }
+
     pills.forEach((pill) => {
       pill.addEventListener('click', () => {
-        if (pill.classList.contains('active')) return;
-        pills.forEach((p) => p.classList.toggle('active', p === pill));
+        const isWelcome = pill.dataset.holoMode === 'welcome';
+        if (pill.classList.contains('active')) {
+          if (isWelcome && window.__anibrWelcomePreview) {
+            window.__anibrWelcomePreview.replay();
+          }
+          return;
+        }
+        pills.forEach((p) => {
+          const isMatch = p === pill;
+          p.classList.toggle('active', isMatch);
+          p.setAttribute('aria-pressed', String(isMatch));
+        });
 
         const src = pill.dataset.holoSrc;
         const alt = pill.dataset.holoAlt || '';
         const title = pill.dataset.holoTitle || 'AniBR';
 
         if (titleEl) titleEl.textContent = title;
-        if (!imgA || !imgB || !src) return;
+        if (imgA && imgB && src) {
+          const nextImg = frontIsA ? imgB : imgA;
+          const prevImg = frontIsA ? imgA : imgB;
 
-        const nextImg = frontIsA ? imgB : imgA;
-        const prevImg = frontIsA ? imgA : imgB;
+          nextImg.src = src;
+          nextImg.alt = alt;
+          nextImg.removeAttribute('aria-hidden');
+          prevImg.setAttribute('aria-hidden', 'true');
 
-        nextImg.src = src;
-        nextImg.alt = alt;
-        nextImg.removeAttribute('aria-hidden');
-        prevImg.setAttribute('aria-hidden', 'true');
+          nextImg.classList.add('is-visible');
+          prevImg.classList.remove('is-visible');
+          frontIsA = !frontIsA;
+        }
 
-        nextImg.classList.add('is-visible');
-        prevImg.classList.remove('is-visible');
-        frontIsA = !frontIsA;
+        if (window.__anibrWelcomePreview) {
+          if (isWelcome) {
+            window.__anibrWelcomePreview.activate(true);
+          } else {
+            window.__anibrWelcomePreview.deactivate();
+          }
+        }
       });
     });
+
+    const initialActive = pills.find((p) => p.classList.contains('active'));
+    if (window.__anibrWelcomePreview) {
+      if (initialActive && initialActive.dataset.holoMode === 'welcome') {
+        window.__anibrWelcomePreview.activate(false);
+      } else {
+        window.__anibrWelcomePreview.deactivate();
+      }
+    }
   }
 
   /* =========================================================================
