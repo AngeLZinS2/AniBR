@@ -14,6 +14,7 @@ mod kitsu_identity;
 mod stream_identity;
 mod torrent;
 mod translation;
+mod updater;
 use database::Database;
 use models::*;
 use std::sync::RwLock;
@@ -121,7 +122,14 @@ fn spawn_external_url(url: &str) -> Result<(), String> {
 
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
-    if !["https://github.com/AngeLZinS2/AniPT","https://www.linkedin.com/in/angelo-neri-3921a72b9/"].contains(&url.as_str()) {
+    let allowed = [
+        "https://github.com/AngeLZinS2/AniPT",
+        "https://github.com/AngeLZinS2/AniBR",
+        "https://www.linkedin.com/in/angelo-neri-3921a72b9/",
+    ]
+    .contains(&url.as_str())
+        || url.starts_with("https://github.com/AngeLZinS2/AniBR/releases");
+    if !allowed {
         return Err("Link externo não permitido".into());
     }
     spawn_external_url(&url)
@@ -518,7 +526,9 @@ pub fn run() {
             list_addons,
             add_addon,
             remove_addon,
-            play_stream
+            play_stream,
+            updater::check_for_updates,
+            updater::download_and_install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running AniPT");

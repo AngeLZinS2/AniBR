@@ -3819,7 +3819,7 @@ main#main-content > .page-heading p {
 /* ============================================================================
    8. FOOTER
    ============================================================================ */
-footer {
+footer:not(.episode-navigation):not(.episode-drawer-body) {
   padding: 20px 32px !important;
   border-top: 1px solid var(--border) !important;
   background: #050509 !important;

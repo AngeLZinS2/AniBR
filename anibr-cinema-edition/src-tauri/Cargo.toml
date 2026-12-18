@@ -1,10 +1,10 @@
 [package]
 name = "anipt"
-version = "0.3.13"
+version = "0.3.14"
 description = "AniBR desktop backend"
 authors = ["AniBR contributors"]
-homepage = "https://github.com/AngeLZinS2/AniPT"
-repository = "https://github.com/AngeLZinS2/AniPT"
+homepage = "https://github.com/AngeLZinS2/AniBR"
+repository = "https://github.com/AngeLZinS2/AniBR"
 edition = "2021"
 
 [lib]
@@ -34,3 +34,5 @@ tokio = { version = "1", features = ["net", "sync", "io-util", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
 axum = "0.8"
 uuid = { version = "1", features = ["v4"] }
+sha2 = "0.10"
+hex = "0.4"

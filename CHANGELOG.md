@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes do **AniBR** seguem o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento [SemVer 2.0.0](https://semver.org/).
 
+## [0.3.14] - 2026-12-17
+
+### Adicionado
+- **Seletor de episódios em gaveta translúcida e bandeja lateral no player:**
+  - Gaveta direita em vidro fumê translúcido (`backdrop-filter`) exibindo título centralizado, botão de fechar `>`, ano e duração, sinopse compactada e lista rolável com miniaturas 16:9, títulos e datas por episódio.
+  - Bandeja flutuante no canto direito do player revelada ao mover o mouse (somente para séries), com atalho para abrir e fechar a gaveta.
+- **Sistema nativo de atualização via GitHub Releases (`AngeLZinS2/AniBR`):**
+  - Verificação automática em segundo plano com notificação discreta, selo de novidade e aba dedicada em **Configurações → Atualizações**.
+  - Seleção automática do pacote recomendado por sistema operacional/arquitetura/distro (Windows, macOS, Linux `.deb`/`.rpm`/`.pkg.tar.zst`/`.AppImage`), download com progresso em tempo real e validação obrigatória de integridade contra `SHA256SUMS.txt`.
+- **Site público atualizado para `0.3.14` (`https://anibr.playdb.info/`):**
+  - Links e checksums SHA-256 atualizados para `AniBR-0.3.14-Setup.exe` e `AniBR-0.3.14-Portable.zip`.
+
 ## [0.3.13] - 2026-12-11
 
 ### Adicionado
